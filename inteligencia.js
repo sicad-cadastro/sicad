@@ -290,6 +290,15 @@ body.tc-aberta{overflow:hidden}
 .int-relatorio-mapa{position:relative;overflow:hidden}
 .int-relatorio-mapa iframe{width:100%;height:100%;border:0;border-radius:10px;display:block}
 .int-relatorio-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.int-relatorio .int-relatorio-principal{min-width:0}
+.int-relatorio-titulo{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #EEF2F7}
+.int-relatorio-titulo h2{margin:2px 0 0;font-size:18px;line-height:1.25;color:var(--neutral-900)}
+.int-relatorio-secao{font-size:10px;line-height:1.2;text-transform:uppercase;letter-spacing:.09em;color:var(--neutral-500);font-weight:800}
+.int-relatorio-meta div{min-width:0}
+.int-relatorio-descricao{border:1px solid #E5E7EB;border-radius:10px;padding:12px;background:#fff;font-size:13.5px;line-height:1.65;color:var(--neutral-700);white-space:pre-wrap;overflow-wrap:anywhere}
+.int-relatorio-veiculos{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12.5px;line-height:1.45}
+.int-relatorio-veiculos b{flex:none}
+.int-relatorio-observacoes{border-left:3px solid #1E3A8A;border-radius:0 9px 9px 0;padding:11px 12px;background:#F8FAFC;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
 .int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
 .int-informe-avaliacao div b{display:block;color:var(--neutral-900);margin-top:3px;font-size:13px}
@@ -952,10 +961,10 @@ function abrirInformeDetalhe(informeId, alertaId) {
   modal(`Informe · ${e(i.titulo)}`, `
     <div class="int-relatorio">
       <div class="int-relatorio-principal">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px">
+        <div class="int-relatorio-titulo">
           <div>
-            <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--neutral-500);font-weight:700">Foragido</div>
-            <div style="font-size:16px;font-weight:800;color:var(--neutral-900);margin-top:2px">${e(nomeAlvo)}</div>
+            <div class="int-relatorio-secao">Foragido</div>
+            <h2>${e(nomeAlvo)}</h2>
           </div>
           <span class="int-tag">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))}</span>
         </div>
@@ -965,15 +974,16 @@ function abrirInformeDetalhe(informeId, alertaId) {
           <div><small>Endereço relacionado</small>${e(i.endereco || 'Não informado')}</div>
           <div><small>Pontos de referência</small>${e(i.pontos_referencia || 'Não informados')}</div>
         </div>
-        <h3 style="font-size:13px;margin:14px 0 6px">Descrição da atividade</h3>
-        <div style="font-size:13.5px;line-height:1.65;color:var(--neutral-700);white-space:pre-wrap">${e(i.descricao)}</div>
-        ${veiculos ? `<div style="margin-top:12px;font-size:12.5px"><b>Veículos relacionados:</b> ${e(veiculos)}</div>` : ''}
+        <div class="int-relatorio-secao" style="margin:14px 0 6px">Descrição da atividade</div>
+        <div class="int-relatorio-descricao">${e(i.descricao)}</div>
+        ${veiculos ? `<div class="int-relatorio-veiculos"><b>Veículos relacionados:</b><span>${e(veiculos)}</span></div>` : ''}
         <div class="int-relatorio-avaliacao">
           <div>Visual do alvo?<b>${vSimNao('visual_alvo')}</b></div>
           <div>O endereço pertence ao alvo?<b>${vSimNao('endereco_pertence_alvo')}</b></div>
           <div>Continuar vigilância/acompanhamento?<b>${vSimNao('continuar_vigilancia')}</b></div>
         </div>
-        <div style="border:1px solid var(--border);border-radius:9px;padding:10px;background:#FAFBFC;font-size:12.5px;line-height:1.55"><b>Observações:</b> ${e(i.observacoes_avaliacao)}</div>
+        <div class="int-relatorio-secao" style="margin:0 0 6px">Observações da avaliação</div>
+        <div class="int-relatorio-observacoes">${e(i.observacoes_avaliacao)}</div>
         <div class="int-relatorio-acoes">
           ${mapaUrl ? `<a class="btn btn-primary btn-sm" href="${e(mapaUrl)}" target="_blank" rel="noopener">Abrir localização no mapa</a>` : ''}
           ${i.lat != null && i.lng != null ? `<span class="int-tag">Lat ${e(i.lat)} · Long ${e(i.lng)}</span>` : ''}
