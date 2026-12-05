@@ -114,6 +114,10 @@ async function carregar(forcar) {
     S.perms = new Set((acc[0] && acc[0].perms) || []);
     Object.assign(S, { ents, dossies: dos, itens, vinculos: vin, docs, rels,
       foragidos: alertas || [], informers: Array.isArray(informes) ? informes : [], pessoasSicad: pessoas || [], ok: true });
+    if (typeof window.sicadResolverFotos === 'function') {
+      await window.sicadResolverFotos(S.foragidos);
+      await window.sicadResolverFotos(S.pessoasSicad);
+    }
   })();
   try { await S.carregando; } finally { S.carregando = null; }
 }
@@ -249,12 +253,17 @@ body.tc-aberta{overflow:hidden}
 .int-foragido-card:hover{border-color:#EF4444}
 .int-foragido-foto{width:62px;height:62px;border-radius:10px;object-fit:cover;background:var(--neutral-100);border:1px solid var(--border);flex-shrink:0}
 .int-foragido-foto.vazia{display:flex;align-items:center;justify-content:center;color:var(--neutral-400)}
+.int-foragido-foto-wrap{position:relative;width:62px;height:62px;flex-shrink:0}
+.int-foragido-foto-wrap .int-foragido-foto{width:62px;height:62px}
+.int-foragido-foto-wrap .int-foragido-foto.vazia{position:absolute;inset:0}
 .int-foragido-info{min-width:0;flex:1}
 .int-foragido-info b{display:block;font-size:14px;color:var(--neutral-900);margin-bottom:3px}
 .int-foragido-info small{display:block;color:var(--neutral-500);font-size:11.5px;margin-top:3px}
 .int-foragido-ficha{display:grid;grid-template-columns:minmax(230px,.7fr) 1.3fr;gap:14px}
 .int-foragido-perfil{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px}
-.int-foragido-perfil img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.int-foragido-perfil img{width:100%;height:220px;object-fit:cover;border-radius:12px;margin-bottom:12px;background:#F1F5F9}
+.int-foragido-perfil .int-dl{grid-template-columns:1fr 1fr;gap:8px 12px}
+.int-foragido-perfil .int-dl div{padding:8px 10px;border:1px solid #EEF2F7;border-radius:9px;background:#FAFBFC;overflow-wrap:anywhere}
 .int-foragido-timeline{display:flex;flex-direction:column;gap:10px}
 .int-informe{border:1px solid var(--border);border-left:3px solid #1E3A8A;border-radius:12px;background:var(--surface);padding:14px}
 .int-informe.aviso{border-left-color:#DC2626}
@@ -265,10 +274,22 @@ body.tc-aberta{overflow:hidden}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
 .int-informe-avaliacao div b{display:block;color:var(--neutral-900);margin-top:3px;font-size:13px}
 .int-sim-nao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.int-sim-nao label{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--border);border-radius:9px;padding:10px;cursor:pointer;font-size:13px;font-weight:700;text-transform:none}
-.int-sim-nao input{accent-color:#1E3A8A}
+.int-sim-nao label{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--neutral-300);border-radius:10px;padding:12px 10px;cursor:pointer;font-size:13px;font-weight:700;text-transform:none;background:#fff;color:var(--neutral-700);transition:.15s ease}
+.int-sim-nao label:hover{border-color:#64748B;background:#F8FAFC}
+.int-sim-nao label:has(input:checked){border-color:#1E3A8A;background:#EFF6FF;color:#1E3A8A;box-shadow:0 0 0 2px rgba(30,58,138,.10)}
+.int-sim-nao input{width:17px!important;height:17px!important;min-height:17px!important;padding:0!important;appearance:auto!important;-webkit-appearance:radio!important;accent-color:#1E3A8A;flex:none;margin:0}
 .int-anexos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .int-anexo{width:92px;height:92px;border-radius:9px;object-fit:cover;border:1px solid var(--border);cursor:zoom-in}
+.int-upload{border:1.5px dashed #CBD5E1;border-radius:12px;background:#F8FAFC;padding:16px;text-align:center;cursor:pointer;transition:.15s ease}
+.int-upload:hover{border-color:#64748B;background:#F1F5F9}
+.int-upload input{display:none}
+.int-upload strong{display:block;font-size:13px;color:#334155;margin-top:7px}
+.int-upload span{display:block;font-size:11.5px;color:#64748B;margin-top:3px}
+.int-upload-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px;margin-top:10px}
+.int-upload-preview figure{position:relative;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
+.int-upload-preview img{display:block;width:100%;height:116px;object-fit:cover}
+.int-upload-preview figcaption{padding:7px 8px;font-size:10.5px;line-height:1.25;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.int-upload-preview button{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:7px;background:rgba(15,23,42,.82);color:#fff;cursor:pointer;font-size:13px}
 .int-foragido-map{height:280px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
 @media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}}
 .int-trava{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -503,7 +524,7 @@ VIEWS.foragidos = () => {
       const p = pessoaDoForagido(a);
       const foto = fotoDoForagido(a);
       return `<div class="int-foragido-card" onclick="INT.fichaForagido('${e(a.id)}')">
-        ${foto ? `<img class="int-foragido-foto" src="${e(foto)}" alt="" onclick="event.stopPropagation();lbOpen(this.src)">` : `<div class="int-foragido-foto vazia">${ICON('usuarios',{size:20})}</div>`}
+        ${foto ? `<div class="int-foragido-foto-wrap"><img class="int-foragido-foto" src="${e(foto)}" alt="${e(a.nome)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" onclick="event.stopPropagation();lbOpen(this.src)"><div class="int-foragido-foto vazia" style="display:none">${ICON('usuarios',{size:20})}</div></div>` : `<div class="int-foragido-foto vazia">${ICON('usuarios',{size:20})}</div>`}
         <div class="int-foragido-info"><b>${e(a.nome)}</b>
         ${a.cpf ? `<small>CPF ${e(a.cpf)}</small>` : ''}
         ${a.processo ? `<small>Processo ${e(a.processo)}</small>` : ''}
@@ -526,7 +547,7 @@ function viewFichaForagido(id) {
       (pode('cadastrar') ? `<button class="btn btn-primary btn-sm" onclick="INT.novoInforme('${e(id)}')">Novo informe / atividade</button>` : '')) +
     `<div class="int-foragido-ficha">
       <aside class="int-foragido-perfil">
-        ${foto ? `<img src="${e(foto)}" alt="${e(a.nome)}" onclick="lbOpen(this.src)">` : `<div class="int-foto-vazia" style="width:100%;height:220px">Sem fotografia cadastrada</div>`}
+        ${foto ? `<img src="${e(foto)}" alt="${e(a.nome)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" onclick="lbOpen(this.src)"><div class="int-foto-vazia" style="display:none;width:100%;height:220px">Foto indisponível</div>` : `<div class="int-foto-vazia" style="width:100%;height:220px">Sem fotografia cadastrada</div>`}
         <div class="int-dl">
           <div><small>Nome</small>${e(a.nome)}</div>
           <div><small>Situação</small>${a.status === 'preso' ? 'Preso' : 'Procurado'}</div>
@@ -548,6 +569,7 @@ function viewFichaForagido(id) {
               <div class="int-informe-head"><div><b>${e(i.titulo)}</b><div class="int-informe-meta">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))} · lançado por ${e(i.responsavel_nome || '—')} em ${dataHoraBR(i.criado_em)}</div></div></div>
               <p style="font-size:13px;color:var(--neutral-700);line-height:1.5;margin:10px 0">${e(i.descricao)}</p>
               ${i.endereco ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Endereço:</b> ${e(i.endereco)}${i.gmaps_link ? ` · <a href="${e(i.gmaps_link)}" target="_blank" rel="noopener">Google Maps</a>` : i.lat != null ? ` · <a href="https://www.google.com/maps?q=${i.lat},${i.lng}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>` : ''}
+              ${i.pontos_referencia ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Pontos de referência:</b> ${e(i.pontos_referencia)}</div>` : ''}
               ${Array.isArray(i.veiculos) && i.veiculos.length ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Veículos:</b> ${e(i.veiculos.map(v => typeof v === 'string' ? v : v.descricao || v.placa || '').filter(Boolean).join('; '))}</div>` : ''}
               <div class="int-informe-avaliacao">
                 <div>Visual do alvo?<b>${vSimNao('visual_alvo')}</b></div>
@@ -722,6 +744,8 @@ async function salvarNovoForagido() {
 
 function novoInforme(alertaId) {
   if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+  _intInfAnexoFiles.forEach(x => { if (x.url) URL.revokeObjectURL(x.url); });
+  _intInfAnexoFiles = [];
   const agora = new Date();
   modal('Novo informe / atividade', `
     <div class="int-form">
@@ -734,7 +758,16 @@ function novoInforme(alertaId) {
       ${campo('Latitude', '<input id="intInfLat" inputmode="decimal">')}
       ${campo('Longitude', '<input id="intInfLng" inputmode="decimal">')}
       ${campo('Veículos relacionados', '<textarea id="intInfVeiculos" placeholder="Uma linha por veículo: placa, marca/modelo, cor."></textarea>', 'full')}
-      ${campo('Fotografias e anexos', '<input id="intInfAnexos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple>', 'full')}
+      ${campo('Pontos de referência', '<textarea id="intInfPontos" placeholder="Ex.: residência azul ao lado da padaria, portão preto, placa da rua..."></textarea>', 'full')}
+      ${campo('Fotografias do local e anexos', `
+        <label class="int-upload" for="intInfAnexos">
+          <input id="intInfAnexos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="INT.previewAnexos(this)">
+          ${ICON('anexo',{size:22})}
+          <strong>Adicionar fotografias ou documentos</strong>
+          <span>Foto da casa, fachada, rua ou pontos de referência · até 20 MB por arquivo</span>
+        </label>
+        <div id="intInfAnexosPreview" class="int-upload-preview"></div>
+      `, 'full')}
     </div>
     <div class="int-card" style="margin-top:12px">
       <h3>Avaliação do informe</h3>
@@ -748,6 +781,29 @@ function novoInforme(alertaId) {
 function radioInfo(nome) {
   const el = document.querySelector(`input[name="${nome}"]:checked`);
   return el ? el.value : '';
+}
+let _intInfAnexoFiles = [];
+function previewAnexos(input) {
+  for (const f of Array.from(input.files || [])) {
+    if (f.size > 20 * 1024 * 1024) { toast(`O arquivo ${f.name} excede 20 MB.`, 'error'); continue; }
+    if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)) { toast(`Formato não permitido: ${f.name}`, 'error'); continue; }
+    _intInfAnexoFiles.push({ file: f, url: f.type === 'application/pdf' ? null : URL.createObjectURL(f) });
+  }
+  renderPreviewAnexos();
+  input.value = '';
+}
+function renderPreviewAnexos() {
+  const el = document.getElementById('intInfAnexosPreview');
+  if (!el) return;
+  el.innerHTML = _intInfAnexoFiles.map((x, i) => x.file.type === 'application/pdf'
+    ? `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><div style="height:116px;display:flex;align-items:center;justify-content:center;color:#64748B">${ICON('pdf',{size:32})}</div><figcaption>${e(x.file.name)}</figcaption></figure>`
+    : `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><img src="${x.url}" alt="${e(x.file.name)}"><figcaption>${e(x.file.name)}</figcaption></figure>`).join('');
+}
+function removerAnexoPreview(i) {
+  const x = _intInfAnexoFiles[i];
+  if (x && x.url) URL.revokeObjectURL(x.url);
+  _intInfAnexoFiles.splice(i, 1);
+  renderPreviewAnexos();
 }
 async function salvarInforme(alertaId) {
   if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
@@ -781,21 +837,18 @@ async function salvarInforme(alertaId) {
   showOv('SALVANDO INFORME...');
   try {
     const anexos = [];
-    const input = document.getElementById('intInfAnexos');
-    if (input && input.files && input.files.length) {
-      for (const f of Array.from(input.files)) {
-        if (f.size > 20 * 1024 * 1024) throw new Error(`O arquivo ${f.name} excede 20 MB.`);
-        if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)) throw new Error(`Formato não permitido: ${f.name}`);
-        const ext = (f.name.split('.').pop() || 'anexo').replace(/[^a-z0-9]/gi, '').toLowerCase();
-        const path = `${alertaId}/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from('int-foragidos').upload(path, f, { contentType: f.type, upsert: false });
-        if (up.error) throw new Error(up.error.message);
-        anexos.push({ storage_path: path, nome_arquivo: f.name, mime: f.type, tamanho: f.size });
-      }
+    for (const item of _intInfAnexoFiles) {
+      const f = item.file;
+      const ext = (f.name.split('.').pop() || 'anexo').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const path = `${alertaId}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage.from('int-foragidos').upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) throw new Error(up.error.message);
+      anexos.push({ storage_path: path, nome_arquivo: f.name, mime: f.type, tamanho: f.size });
     }
     const reg = { alerta_id: alertaId, pessoa_id: alerta ? alerta.pessoa_id : null,
       titulo, atividade_data: data, atividade_hora: hora, descricao,
       endereco: val('intInfEndereco') || null, gmaps_link: link || null, lat, lng,
+      pontos_referencia: val('intInfPontos') || null,
       veiculos, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo,
       continuar_vigilancia: continuar, observacoes_avaliacao: obs, anexos };
     const r = (await req('POST', 'int_foragidos_informes', reg))[0];
@@ -2138,7 +2191,7 @@ Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
-  novoInforme, salvarInforme, baixarAnexoForagido,
+  novoInforme, salvarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
