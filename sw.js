@@ -1,7 +1,7 @@
-// SICAD Service Worker — v5 (2026-07-15)
+// SICAD Service Worker — v6 (2026-12-05)
 // Estratégia: NETWORK-FIRST pro index.html + navigation (garante sempre versão nova),
 // cache-first pra assets estáticos externos (CDN libs, tiles).
-const CACHE_NAME = 'sicad-v5-2026-07-15-network-first';
+const CACHE_NAME = 'sicad-v6-2026-12-05-network-first';
 const APP_SHELL = [
   './',
   './index.html',

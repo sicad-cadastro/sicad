@@ -41,6 +41,7 @@ const SECOES = [
 ];
 const MENU = [
   ['painel', 'Painel', 'dashboard'], ['central', 'Banco central', 'consultar'],
+  ['foragidos', 'Foragidos', 'foragidos'],
   ['pessoa', 'Pessoas', 'usuarios'], ['veiculo', 'Veículos', 'carro'], ['telefone', 'Telefones / IDs', 'live'],
   ['ocorrencia', 'Ocorrências', 'alerta'], ['localidade', 'Localidades', 'pin'], ['organizacao', 'Organizações', 'shield'],
   ['vinculos', 'Análise de vínculos', 'web'], ['organograma', 'Organograma', 'usuarios'], ['mapa', 'Mapa', 'mapa'], ['dossies', 'Dossiês', 'pdf'],
@@ -50,6 +51,7 @@ const MENU = [
 
 // ── Estado ──────────────────────────────────────────────────────────────
 const S = { perms: new Set(), ents: [], dossies: [], itens: [], vinculos: [], docs: [], rels: [], andamentos: [],
+            foragidos: [], informers: [], pessoasSicad: [], foragidoId: null,
             view: 'painel', dossieId: null, filtros: {}, ok: false, carregando: null };
 const byId = (arr, id) => arr.find(x => x.id === id);
 const ent = id => byId(S.ents, id);
@@ -97,17 +99,21 @@ async function carregar(forcar) {
   if (S.carregando) return S.carregando;
   if (S.ok && !forcar) return;
   S.carregando = (async () => {
-    const [acc, ents, dos, itens, vin, docs, rels] = await Promise.all([
+    const [acc, ents, dos, itens, vin, docs, rels, alertas, informes, pessoas] = await Promise.all([
       req('GET', `int_acessos?user_id=eq.${CU.id}&select=perms`).catch(() => []),
       req('GET', 'int_entidades?select=*&excluido_em=is.null&order=criado_em.desc&limit=5000'),
       req('GET', 'int_dossies?select=*&excluido_em=is.null&order=criado_em.desc'),
       req('GET', 'int_dossie_itens?select=*&excluido_em=is.null'),
       req('GET', 'int_vinculos?select=*&excluido_em=is.null'),
       req('GET', 'int_documentos?select=*&excluido_em=is.null&order=criado_em.desc'),
-      req('GET', 'int_relatorios?select=*&excluido_em=is.null&order=criado_em.desc')
+      req('GET', 'int_relatorios?select=*&excluido_em=is.null&order=criado_em.desc'),
+      req('GET', 'sicad_alertas?select=*&order=criado_em.desc').catch(() => []),
+      req('GET', 'int_foragidos_informes?select=*&removido_em=is.null&order=atividade_data.desc,atividade_hora.desc').catch(() => null),
+      (typeof DB !== 'undefined' ? DB.getPersons().catch(() => []) : Promise.resolve([]))
     ]);
     S.perms = new Set((acc[0] && acc[0].perms) || []);
-    Object.assign(S, { ents, dossies: dos, itens, vinculos: vin, docs, rels, ok: true });
+    Object.assign(S, { ents, dossies: dos, itens, vinculos: vin, docs, rels,
+      foragidos: alertas || [], informers: Array.isArray(informes) ? informes : [], pessoasSicad: pessoas || [], ok: true });
   })();
   try { await S.carregando; } finally { S.carregando = null; }
 }
@@ -238,6 +244,33 @@ body.tc-aberta{overflow:hidden}
 .vn-leg{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--neutral-600);background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:9px;padding:6px 10px;pointer-events:none}
 .vn-leg span{display:inline-flex;align-items:center;gap:6px}
 .vn-box:not(.is-max) .tc-side.on + .vn-leg{bottom:auto;top:auto;position:static;margin:0 10px 10px}
+.int-foragidos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.int-foragido-card{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:14px;cursor:pointer;display:flex;gap:12px;align-items:flex-start}
+.int-foragido-card:hover{border-color:#EF4444}
+.int-foragido-foto{width:62px;height:62px;border-radius:10px;object-fit:cover;background:var(--neutral-100);border:1px solid var(--border);flex-shrink:0}
+.int-foragido-foto.vazia{display:flex;align-items:center;justify-content:center;color:var(--neutral-400)}
+.int-foragido-info{min-width:0;flex:1}
+.int-foragido-info b{display:block;font-size:14px;color:var(--neutral-900);margin-bottom:3px}
+.int-foragido-info small{display:block;color:var(--neutral-500);font-size:11.5px;margin-top:3px}
+.int-foragido-ficha{display:grid;grid-template-columns:minmax(230px,.7fr) 1.3fr;gap:14px}
+.int-foragido-perfil{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px}
+.int-foragido-perfil img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.int-foragido-timeline{display:flex;flex-direction:column;gap:10px}
+.int-informe{border:1px solid var(--border);border-left:3px solid #1E3A8A;border-radius:12px;background:var(--surface);padding:14px}
+.int-informe.aviso{border-left-color:#DC2626}
+.int-informe-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.int-informe-head b{font-size:14px;color:var(--neutral-900)}
+.int-informe-meta{font-size:11.5px;color:var(--neutral-500);margin-top:3px}
+.int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
+.int-informe-avaliacao div b{display:block;color:var(--neutral-900);margin-top:3px;font-size:13px}
+.int-sim-nao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.int-sim-nao label{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--border);border-radius:9px;padding:10px;cursor:pointer;font-size:13px;font-weight:700;text-transform:none}
+.int-sim-nao input{accent-color:#1E3A8A}
+.int-anexos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.int-anexo{width:92px;height:92px;border-radius:9px;object-fit:cover;border:1px solid var(--border);cursor:zoom-in}
+.int-foragido-map{height:280px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
+@media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}}
 .int-trava{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .int-trava .bx{background:#fff;border-radius:16px;padding:24px;max-width:380px;width:100%}
 .int-classif{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;font-weight:700;color:#B91C1C;border:1px solid #FECACA;background:#FEF2F2;padding:3px 8px;border-radius:6px}
@@ -318,7 +351,7 @@ function render() {
   if (!root.querySelector('.int-wrap')) {
     root.innerHTML = `<div class="int-wrap"><aside class="int-nav" id="intNav"></aside><main class="int-main" id="intMain"></main></div>`;
   }
-  const grupos = [['Visão geral', ['painel', 'central']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
+  const grupos = [['Visão geral', ['painel', 'central']], ['Operações', ['foragidos']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
                   ['Análise', ['vinculos', 'organograma', 'mapa', 'dossies', 'documentos', 'relatorios']], ['Controle', ['acessos', 'auditoria']]];
   document.getElementById('intNav').innerHTML = grupos.map(([g, ids]) => {
     const itens = ids.map(id => MENU.find(m => m[0] === id)).filter(m => !m[3] || pode(m[3]));
@@ -423,6 +456,389 @@ function resumoEnt(x) {
 }
 VIEWS.central = () => viewLista(null);
 Object.keys(TIPOS).forEach(t => { VIEWS[t] = () => viewLista(t); });
+
+// Banco central reaproveitado: foragidos = sicad_alertas + sicad_pessoas.
+// O histórico abaixo é próprio da função de acompanhamento da Inteligência.
+function pessoaDoForagido(a) {
+  if (!a) return null;
+  return S.pessoasSicad.find(p => String(p.id) === String(a.pessoa_id)) || null;
+}
+function fotoDoForagido(a) {
+  const p = pessoaDoForagido(a);
+  if (a && a.foto) return a.foto;
+  return p && p.foto ? p.foto : null;
+}
+function buscarForagidosView(q) {
+  S.filtros.foragidos = q;
+  render();
+}
+function abrirFichaForagido(id) {
+  S.foragidoId = id;
+  render();
+  setTimeout(() => renderMapaForagido(id), 60);
+}
+function fecharFichaForagido() {
+  S.foragidoId = null;
+  render();
+}
+VIEWS.foragidos = () => {
+  if (S.foragidoId) return viewFichaForagido(S.foragidoId);
+  const q = norm(S.filtros.foragidos || '');
+  let l = (S.foragidos || []).filter(a => a.status !== 'preso');
+  if (q) l = l.filter(a => {
+    const p = pessoaDoForagido(a);
+    return norm([a.nome, a.cpf, a.processo, a.endereco, p && p.nome, p && p.apelido, p && p.rg, p && p.mae].join(' ')).includes(q) ||
+      soDig(q).length >= 4 && soDig([a.cpf, p && p.cpf].join('')).includes(soDig(q));
+  });
+  const presos = (S.foragidos || []).filter(a => a.status === 'preso').length;
+  return cabecalho('Foragidos', 'Acompanhamento operacional integrado ao cadastro geral do SICAD',
+      pode('cadastrar') ? '<button class="btn btn-primary btn-sm" onclick="INT.novoForagido()">Novo foragido</button>' : '') +
+    `<div class="int-kpis">
+      <div class="int-kpi"><b>${l.length}</b><span>Procurados</span></div>
+      <div class="int-kpi"><b>${S.informers.filter(i => i.removido_em == null).length}</b><span>Informes registrados</span></div>
+      <div class="int-kpi"><b>${presos}</b><span>Presos</span></div>
+    </div>
+    <div class="int-busca"><input id="intForBusca" placeholder="Buscar por nome, CPF, RG, processo ou endereço..." value="${e(S.filtros.foragidos || '')}" oninput="INT.buscarForagidos(this.value)"></div>
+    <div class="int-foragidos-grid">${l.map(a => {
+      const p = pessoaDoForagido(a);
+      const foto = fotoDoForagido(a);
+      return `<div class="int-foragido-card" onclick="INT.fichaForagido('${e(a.id)}')">
+        ${foto ? `<img class="int-foragido-foto" src="${e(foto)}" alt="" onclick="event.stopPropagation();lbOpen(this.src)">` : `<div class="int-foragido-foto vazia">${ICON('usuarios',{size:20})}</div>`}
+        <div class="int-foragido-info"><b>${e(a.nome)}</b>
+        ${a.cpf ? `<small>CPF ${e(a.cpf)}</small>` : ''}
+        ${a.processo ? `<small>Processo ${e(a.processo)}</small>` : ''}
+        ${a.endereco ? `<small>${e(a.endereco)}</small>` : ''}
+        ${p && p.rg ? `<small>RG ${e(p.rg)}</small>` : ''}
+        <small>${S.informers.filter(i => i.alerta_id === a.id).length} informe(s) · ${a.criado_em ? dataBR(a.criado_em) : ''}</small></div></div>`;
+    }).join('') || '<div class="int-vazio" style="grid-column:1/-1">Nenhum foragido encontrado.</div>'}</div>`;
+};
+
+function viewFichaForagido(id) {
+  const a = (S.foragidos || []).find(x => x.id === id);
+  if (!a) return `<div class="int-vazio">Foragido não encontrado.</div>`;
+  const p = pessoaDoForagido(a);
+  const foto = fotoDoForagido(a);
+  const infos = S.informers.filter(i => i.alerta_id === id).sort((x,y) =>
+    (String(y.atividade_data || '') + ' ' + String(y.atividade_hora || '')).localeCompare(String(x.atividade_data || '') + ' ' + String(x.atividade_hora || '')));
+  const veiculos = [...new Map(infos.flatMap(i => (Array.isArray(i.veiculos) ? i.veiculos : [])).map(v => [typeof v === 'string' ? v : JSON.stringify(v), v])).values()];
+  return cabecalho(a.nome, 'Ficha individual · fonte cadastral compartilhada com o módulo Foragidos',
+      `<button class="btn btn-outline btn-sm" onclick="INT.fecharFichaForagido()">Voltar</button>` +
+      (pode('cadastrar') ? `<button class="btn btn-primary btn-sm" onclick="INT.novoInforme('${e(id)}')">Novo informe / atividade</button>` : '')) +
+    `<div class="int-foragido-ficha">
+      <aside class="int-foragido-perfil">
+        ${foto ? `<img src="${e(foto)}" alt="${e(a.nome)}" onclick="lbOpen(this.src)">` : `<div class="int-foto-vazia" style="width:100%;height:220px">Sem fotografia cadastrada</div>`}
+        <div class="int-dl">
+          <div><small>Nome</small>${e(a.nome)}</div>
+          <div><small>Situação</small>${a.status === 'preso' ? 'Preso' : 'Procurado'}</div>
+          <div><small>CPF</small>${e(a.cpf || p && p.cpf || '—')}</div>
+          <div><small>RG</small>${e(p && p.rg || '—')}</div>
+          <div><small>Processo</small>${e(a.processo || '—')}</div>
+          <div><small>Periculosidade</small>${a.periculosidade === 3 ? 'Extrema' : a.periculosidade === 2 ? 'Alta' : 'Média'}</div>
+          <div style="grid-column:1/-1"><small>Endereço cadastrado</small>${e(a.endereco || p && p.endereco || '—')}</div>
+        </div>
+        ${p ? `<div style="margin-top:12px"><button class="btn btn-outline btn-sm btn-full" onclick="INT.fechar();viewPerson('${e(p.id)}')">Abrir cadastro no SICAD</button></div>` : ''}
+        <div id="intForagidoMapa" class="int-foragido-map"></div>
+      </aside>
+      <section>
+        <div class="int-card"><h3>Veículos relacionados</h3>${veiculos.length ? `<div class="int-lista">${veiculos.map(v => `<div class="int-item"><div class="m"><b>${e(typeof v === 'string' ? v : v.descricao || v.placa || JSON.stringify(v))}</b></div></div>`).join('')}</div>` : '<div class="int-vazio">Nenhum veículo relacionado.</div>'}</div>
+        <div class="int-card"><h3>Linha do tempo · ${infos.length} informe(s)</h3>
+          ${infos.length ? `<div class="int-foragido-timeline">${infos.map(i => {
+            const vSimNao = k => i[k] === 'SIM' ? 'SIM' : i[k] === 'NAO' ? 'NÃO' : 'Não informado';
+            return `<article class="int-informe ${i.continuar_vigilancia === 'SIM' ? 'aviso' : ''}">
+              <div class="int-informe-head"><div><b>${e(i.titulo)}</b><div class="int-informe-meta">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))} · lançado por ${e(i.responsavel_nome || '—')} em ${dataHoraBR(i.criado_em)}</div></div></div>
+              <p style="font-size:13px;color:var(--neutral-700);line-height:1.5;margin:10px 0">${e(i.descricao)}</p>
+              ${i.endereco ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Endereço:</b> ${e(i.endereco)}${i.gmaps_link ? ` · <a href="${e(i.gmaps_link)}" target="_blank" rel="noopener">Google Maps</a>` : i.lat != null ? ` · <a href="https://www.google.com/maps?q=${i.lat},${i.lng}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>` : ''}
+              ${Array.isArray(i.veiculos) && i.veiculos.length ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Veículos:</b> ${e(i.veiculos.map(v => typeof v === 'string' ? v : v.descricao || v.placa || '').filter(Boolean).join('; '))}</div>` : ''}
+              <div class="int-informe-avaliacao">
+                <div>Visual do alvo?<b>${vSimNao('visual_alvo')}</b></div>
+                <div>O endereço pertence ao alvo?<b>${vSimNao('endereco_pertence_alvo')}</b></div>
+                <div>Continuar vigilância/acompanhamento?<b>${vSimNao('continuar_vigilancia')}</b></div>
+              </div>
+              <div style="font-size:12.5px;color:var(--neutral-700);margin-top:8px"><b>Observações:</b> ${e(i.observacoes_avaliacao)}</div>
+              ${Array.isArray(i.anexos) && i.anexos.length ? `<div class="int-anexos">${i.anexos.map(a => `<button class="btn btn-outline btn-sm" onclick="INT.baixarAnexoForagido('${e(a.storage_path)}','${e(a.nome_arquivo || 'anexo')}')">${e(a.nome_arquivo || 'Anexo')}</button>`).join('')}</div>` : ''}
+            </article>`;
+          }).join('')}</div>` : '<div class="int-vazio">Nenhuma atividade registrada.</div>'}
+        </div>
+      </section>
+    </div>`;
+}
+
+let _intForNovoTipo = '';
+let _intForPessoaId = null;
+
+async function novoForagido() {
+  if (!pode('cadastrar')) return toast('Sem permissão para cadastrar foragidos.', 'error');
+  _intForNovoTipo = '';
+  _intForPessoaId = null;
+  if (!S.pessoasSicad.length && typeof DB !== 'undefined') {
+    try { S.pessoasSicad = await DB.getPersons(); } catch (_) {}
+  }
+  modal('Novo foragido', `
+    <div class="int-aviso">O cadastro será salvo na fonte única do SICAD e aparecerá automaticamente na aba Foragidos geral.</div>
+    <div class="int-sim-nao" style="margin-bottom:14px">
+      <label><input type="radio" name="intForTipo" value="existente" onchange="INT.tipoNovoForagido(this.value)"> Selecionar cadastro existente</label>
+      <label><input type="radio" name="intForTipo" value="novo" onchange="INT.tipoNovoForagido(this.value)"> Novo cadastro</label>
+    </div>
+    <div id="intForExistente" style="display:none">
+      <div class="int-busca"><input id="intForBuscaPessoa" placeholder="Nome, apelido, CPF ou mãe" oninput="INT.buscarPessoaForagido(this.value)"></div>
+      <div id="intForResultados" class="int-lista"></div>
+      <input type="hidden" id="intForPessoaId">
+      <div id="intForPessoaSelecionada"></div>
+    </div>
+    <div id="intForNovo" style="display:none">
+      <div class="int-form">
+        ${campo('Nome completo *', '<input id="intForNome" type="text">', 'full')}
+        ${campo('CPF', '<input id="intForCpf" inputmode="numeric">')}
+        ${campo('RG', '<input id="intForRg" inputmode="numeric">')}
+        ${campo('Nome da mãe', '<input id="intForMae">')}
+        ${campo('Apelido / vulgo', '<input id="intForApelido">')}
+        ${campo('Telefone', '<input id="intForTelefone">')}
+        ${campo('Endereço', '<input id="intForEnderecoNovo">', 'full')}
+        ${campo('Latitude', '<input id="intForLatNovo" inputmode="decimal">')}
+        ${campo('Longitude', '<input id="intForLngNovo" inputmode="decimal">')}
+      </div>
+    </div>
+    <div id="intForComuns" class="int-form" style="display:none;margin-top:10px">
+      ${campo('Nº do processo', '<input id="intForProcesso">')}
+      ${campo('Periculosidade', '<select id="intForPerig"><option value="">Selecione</option><option value="1">Média</option><option value="2">Alta</option><option value="3">Extrema</option></select>')}
+      ${campo('CPF', '<input id="intForCpfComum" inputmode="numeric">')}
+      ${campo('Endereço', '<input id="intForEnderecoComum">')}
+      ${campo('Link do Google Maps', '<input id="intForLinkComum" placeholder="Cole o link completo">', 'full')}
+      ${campo('Observações', '<textarea id="intForObs"></textarea>', 'full')}
+    </div>
+    <div class="row-btns" style="margin-top:12px"><button class="btn btn-outline" onclick="INT.fechar()">Cancelar</button><button class="btn btn-primary" onclick="INT.salvarNovoForagido()">Salvar foragido</button></div>`, true);
+}
+function tipoNovoForagido(tipo) {
+  _intForNovoTipo = tipo;
+  document.getElementById('intForExistente').style.display = tipo === 'existente' ? '' : 'none';
+  document.getElementById('intForNovo').style.display = tipo === 'novo' ? '' : 'none';
+  document.getElementById('intForComuns').style.display = '';
+}
+function buscarPessoaForagido(q) {
+  const el = document.getElementById('intForResultados');
+  if (!el) return;
+  q = norm(q);
+  if (q.length < 2) { el.innerHTML = ''; return; }
+  const dg = soDig(q);
+  const r = S.pessoasSicad.filter(p =>
+    norm([p.nome, p.apelido, p.mae, p.rg].join(' ')).includes(q) ||
+    (dg.length >= 4 && soDig(p.cpf).includes(dg))
+  ).slice(0, 20);
+  el.innerHTML = r.map(p => `<div class="int-item" onclick="INT.selecionarPessoaForagido('${e(p.id)}')"><div class="m"><b>${e(p.nome)}</b><small>${e([p.cpf ? 'CPF ' + p.cpf : '', p.apelido, p.rg ? 'RG ' + p.rg : '', p.bairro].filter(Boolean).join(' · '))}</small></div></div>`).join('') || '<div class="int-vazio">Nenhum cadastro encontrado.</div>';
+}
+async function selecionarPessoaForagido(id) {
+  let p = S.pessoasSicad.find(x => String(x.id) === String(id));
+  if (!p && typeof DB !== 'undefined') p = await DB.getPerson(id);
+  if (!p) return;
+  if (p._leve && typeof DB !== 'undefined') p = await DB.getPerson(id) || p;
+  _intForPessoaId = p.id;
+  document.getElementById('intForPessoaSelecionada').innerHTML = `<div class="int-aviso" style="background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A">Selecionado: <b>${e(p.nome)}</b>${p.cpf ? ' · CPF ' + e(p.cpf) : ''}</div>`;
+  const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
+  set('intForCpfComum', p.cpf || '');
+  set('intForEnderecoComum', [p.endereco, p.quadra ? 'Qd ' + p.quadra : '', p.bairro].filter(Boolean).join(', '));
+  set('intForProcesso', '');
+}
+async function salvarNovoForagido() {
+  if (!pode('cadastrar')) return toast('Sem permissão para cadastrar foragidos.', 'error');
+  if (!_intForNovoTipo) return toast('Escolha cadastro existente ou novo cadastro.', 'error');
+  if (_intForNovoTipo === 'existente' && !_intForPessoaId) return toast('Selecione uma pessoa cadastrada.', 'error');
+  const perig = val('intForPerig');
+  if (!perig) return toast('Selecione o nível de periculosidade.', 'error');
+  let pessoa = null;
+  let nome = '';
+  let cpf = '';
+  let endereco = val('intForEnderecoComum');
+  let lat = null, lng = null;
+  if (_intForNovoTipo === 'existente') {
+    pessoa = S.pessoasSicad.find(p => String(p.id) === String(_intForPessoaId));
+    if (!pessoa && typeof DB !== 'undefined') pessoa = await DB.getPerson(_intForPessoaId);
+    if (!pessoa) return toast('Cadastro selecionado não encontrado.', 'error');
+    nome = pessoa.nome;
+    cpf = pessoa.cpf || val('intForCpfComum');
+    lat = pessoa.lat != null ? Number(pessoa.lat) : null;
+    lng = pessoa.lng != null ? Number(pessoa.lng) : null;
+  } else {
+    nome = val('intForNome');
+    cpf = val('intForCpf');
+    endereco = val('intForEnderecoNovo') || endereco;
+    lat = parseFloat(String(val('intForLatNovo')).replace(',', '.'));
+    lng = parseFloat(String(val('intForLngNovo')).replace(',', '.'));
+    if (!nome) return toast('Informe o nome completo.', 'error');
+  }
+  cpf = cpf ? cpf.replace(/\D/g, '') : '';
+  if (cpf && typeof validarCPF === 'function' && !validarCPF(cpf)) return toast('CPF inválido.', 'error');
+  if (isNaN(lat)) lat = null;
+  if (isNaN(lng)) lng = null;
+  if ((lat == null) !== (lng == null)) return toast('Latitude e longitude devem ser informadas juntas.', 'error');
+  if (_intForPessoaId && typeof sbFetch === 'function') {
+    try {
+      const ja = await sbFetch('GET', 'sicad_alertas', null, `select=id,nome&pessoa_id=eq.${encodeURIComponent(_intForPessoaId)}&status=neq.preso&limit=1`);
+      if (Array.isArray(ja) && ja.length) return toast('Esta pessoa já consta como foragida. Abra o cadastro na lista de Foragidos.', 'error');
+    } catch (_) {}
+  }
+  showOv('SALVANDO FORAGIDO...');
+  try {
+    if (_intForNovoTipo === 'novo') {
+      const dup = cpf ? S.pessoasSicad.find(p => String(p.cpf || '').replace(/\D/g, '') === cpf) : null;
+      if (dup) {
+        if (!confirm(`Já existe "${dup.nome}" com este CPF no SICAD.\n\nOK = vincular a esse cadastro\nCancelar = voltar sem salvar`)) return;
+        pessoa = dup;
+        _intForPessoaId = dup.id;
+      } else {
+        const id = crypto.randomUUID();
+        const agora = new Date().toISOString();
+        const d = { id, nome, cpf: cpf ? c3FmtCpf(cpf) : null, rg: val('intForRg') || null, mae: val('intForMae') || null,
+          apelido: val('intForApelido') || null, telefone: val('intForTelefone') || null,
+          endereco: val('intForEnderecoNovo') || null, lat, lng,
+          observacoes: 'FORAGIDO cadastrado pelo módulo Inteligência', tatuagens: '[]', faccionado: false,
+          criado_por: CU.usuario || CU.nome, criado_em: agora, atualizado_em: agora };
+        pessoa = await DB.addPerson(d);
+        _intForPessoaId = pessoa.id;
+        S.pessoasSicad.unshift(pessoa);
+        aud('cadastrar_pessoa_sicad', 'sicad_pessoas', pessoa.id, { nome, origem: 'inteligencia_foragidos' });
+      }
+    }
+    const alertId = crypto.randomUUID();
+    const dAlerta = { id: alertId, nome, tipo: _intForNovoTipo === 'novo' ? 'novo' : 'existente',
+      pessoa_id: _intForPessoaId || null, foto: pessoa && pessoa.foto ? pessoa.foto : null,
+      periculosidade: Number(perig), obs: val('intForObs') || null,
+      cpf: cpf ? c3FmtCpf(cpf) : null, endereco: endereco || null,
+      lat: lat, lng: lng, gmaps_link: val('intForLinkComum') || null,
+      processo: val('intForProcesso') || null, status: 'foragido',
+      criado_por: CU.usuario || CU.nome, criado_em: new Date().toISOString() };
+    const salvo = typeof sbFetch === 'function' ? await sbFetch('POST', 'sicad_alertas', dAlerta) : null;
+    const final = Array.isArray(salvo) ? salvo[0] : (salvo || dAlerta);
+    S.foragidos.unshift(final);
+    aud('foragido_criar', 'sicad_alertas', final.id, { nome, pessoa_id: final.pessoa_id });
+    await carregar(true);
+    fechar();
+    toast('Foragido cadastrado e integrado às duas áreas.', 'success');
+    S.view = 'foragidos';
+    render();
+  } catch (err) {
+    toast(err.message || 'Erro ao cadastrar foragido.', 'error');
+  } finally { hideOv(); }
+}
+
+function novoInforme(alertaId) {
+  if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+  const agora = new Date();
+  modal('Novo informe / atividade', `
+    <div class="int-form">
+      ${campo('Título do informe *', '<input id="intInfTitulo">', 'full')}
+      ${campo('Data da atividade *', `<input id="intInfData" type="date" value="${agora.toISOString().slice(0,10)}">`)}
+      ${campo('Horário da atividade *', `<input id="intInfHora" type="time" value="${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}">`)}
+      ${campo('Descrição detalhada *', '<textarea id="intInfDescricao" placeholder="Descreva os fatos, fontes e diligências realizadas."></textarea>', 'full')}
+      ${campo('Endereço relacionado', '<input id="intInfEndereco">', 'full')}
+      ${campo('Link do Google Maps', '<input id="intInfLink" placeholder="Cole o link completo">', 'full')}
+      ${campo('Latitude', '<input id="intInfLat" inputmode="decimal">')}
+      ${campo('Longitude', '<input id="intInfLng" inputmode="decimal">')}
+      ${campo('Veículos relacionados', '<textarea id="intInfVeiculos" placeholder="Uma linha por veículo: placa, marca/modelo, cor."></textarea>', 'full')}
+      ${campo('Fotografias e anexos', '<input id="intInfAnexos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple>', 'full')}
+    </div>
+    <div class="int-card" style="margin-top:12px">
+      <h3>Avaliação do informe</h3>
+      ${campo('Visual do alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfVisual" value="SIM"> SIM</label><label><input type="radio" name="intInfVisual" value="NAO"> NÃO</label></div>`, 'full')}
+      ${campo('O endereço pertence ao alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfEnderecoAlvo" value="SIM"> SIM</label><label><input type="radio" name="intInfEnderecoAlvo" value="NAO"> NÃO</label></div>`, 'full')}
+      ${campo('Deve-se continuar a vigilância/acompanhamento?', `<div class="int-sim-nao"><label><input type="radio" name="intInfContinuar" value="SIM"> SIM</label><label><input type="radio" name="intInfContinuar" value="NAO"> NÃO</label></div>`, 'full')}
+      ${campo('Observações *', '<textarea id="intInfObsAvaliacao" placeholder="Descreva as informações relevantes, observações e considerações sobre o informe."></textarea>', 'full')}
+    </div>
+    <div class="row-btns" style="margin-top:12px"><button class="btn btn-outline" onclick="INT.fechar()">Cancelar</button><button class="btn btn-primary" onclick="INT.salvarInforme('${e(alertaId)}')">Salvar informe</button></div>`, true);
+}
+function radioInfo(nome) {
+  const el = document.querySelector(`input[name="${nome}"]:checked`);
+  return el ? el.value : '';
+}
+async function salvarInforme(alertaId) {
+  if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+  const titulo = val('intInfTitulo');
+  const data = val('intInfData');
+  const hora = val('intInfHora');
+  const descricao = val('intInfDescricao');
+  const visual = radioInfo('intInfVisual');
+  const enderecoAlvo = radioInfo('intInfEnderecoAlvo');
+  const continuar = radioInfo('intInfContinuar');
+  const obs = val('intInfObsAvaliacao');
+  if (!titulo) return toast('Informe o título do informe.', 'error');
+  if (!data || !hora) return toast('Informe data e horário da atividade.', 'error');
+  if (!descricao) return toast('Informe a descrição detalhada.', 'error');
+  if (!visual) return toast('Responda: Visual do alvo?', 'error');
+  if (!enderecoAlvo) return toast('Responda: O endereço pertence ao alvo?', 'error');
+  if (!continuar) return toast('Responda: Deve-se continuar a vigilância/acompanhamento?', 'error');
+  if (!obs) return toast('Preencha as observações da avaliação.', 'error');
+  let lat = parseFloat(String(val('intInfLat')).replace(',', '.'));
+  let lng = parseFloat(String(val('intInfLng')).replace(',', '.'));
+  if (isNaN(lat)) lat = null;
+  if (isNaN(lng)) lng = null;
+  if ((lat == null) !== (lng == null)) return toast('Latitude e longitude devem ser informadas juntas.', 'error');
+  const link = val('intInfLink');
+  if (link && lat == null && typeof c3ParseGmaps === 'function') {
+    const g = c3ParseGmaps(link);
+    if (g && g.lat != null) { lat = g.lat; lng = g.lng; }
+  }
+  const veiculos = val('intInfVeiculos').split('\n').map(v => v.trim()).filter(Boolean).map(v => ({ descricao: v }));
+  const alerta = S.foragidos.find(a => String(a.id) === String(alertaId));
+  showOv('SALVANDO INFORME...');
+  try {
+    const anexos = [];
+    const input = document.getElementById('intInfAnexos');
+    if (input && input.files && input.files.length) {
+      for (const f of Array.from(input.files)) {
+        if (f.size > 20 * 1024 * 1024) throw new Error(`O arquivo ${f.name} excede 20 MB.`);
+        if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)) throw new Error(`Formato não permitido: ${f.name}`);
+        const ext = (f.name.split('.').pop() || 'anexo').replace(/[^a-z0-9]/gi, '').toLowerCase();
+        const path = `${alertaId}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from('int-foragidos').upload(path, f, { contentType: f.type, upsert: false });
+        if (up.error) throw new Error(up.error.message);
+        anexos.push({ storage_path: path, nome_arquivo: f.name, mime: f.type, tamanho: f.size });
+      }
+    }
+    const reg = { alerta_id: alertaId, pessoa_id: alerta ? alerta.pessoa_id : null,
+      titulo, atividade_data: data, atividade_hora: hora, descricao,
+      endereco: val('intInfEndereco') || null, gmaps_link: link || null, lat, lng,
+      veiculos, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo,
+      continuar_vigilancia: continuar, observacoes_avaliacao: obs, anexos };
+    const r = (await req('POST', 'int_foragidos_informes', reg))[0];
+    S.informers.unshift(r);
+    aud('foragido_informe', 'int_foragidos_informes', r.id, { alerta_id: alertaId, titulo, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo, continuar_vigilancia: continuar });
+    fechar();
+    toast('Informe registrado na linha do tempo.', 'success');
+    S.foragidoId = alertaId;
+    render();
+  } catch (err) {
+    toast(err.message || 'Erro ao salvar informe.', 'error');
+  } finally { hideOv(); }
+}
+async function baixarAnexoForagido(path, nome) {
+  try {
+    showOv('ABRINDO ANEXO...');
+    const { data, error } = await supabase.storage.from('int-foragidos').download(path);
+    if (error) throw new Error(error.message);
+    const url = URL.createObjectURL(data);
+    const a = document.createElement('a');
+    a.href = url; a.download = nome; a.target = '_blank';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) { toast(err.message, 'error'); } finally { hideOv(); }
+}
+function renderMapaForagido(id) {
+  const el = document.getElementById('intForagidoMapa');
+  if (!el) return;
+  if (!window.L) { el.innerHTML = '<div class="int-vazio">Mapa indisponível neste carregamento.</div>'; return; }
+  if (el._leafletMap) { el._leafletMap.remove(); el._leafletMap = null; }
+  const a = S.foragidos.find(x => x.id === id);
+  const infos = S.informers.filter(i => i.alerta_id === id);
+  const pontos = [];
+  if (a && a.lat != null && a.lng != null) pontos.push({ lat: +a.lat, lng: +a.lng, titulo: a.endereco || a.nome });
+  infos.forEach(i => { if (i.lat != null && i.lng != null) pontos.push({ lat: +i.lat, lng: +i.lng, titulo: i.endereco || i.titulo }); });
+  if (!pontos.length) { el.innerHTML = '<div class="int-vazio">Nenhum endereço com coordenadas.</div>'; return; }
+  const map = L.map(el, { zoomControl: true }).setView([pontos[0].lat, pontos[0].lng], pontos.length === 1 ? 14 : 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+  pontos.forEach(p => L.marker([p.lat, p.lng]).addTo(map).bindPopup(e(p.titulo)));
+  if (pontos.length > 1) map.fitBounds(pontos.map(p => [p.lat, p.lng]), { padding: [20,20], maxZoom: 15 });
+  setTimeout(() => map.invalidateSize(), 100);
+  el._leafletMap = map;
+}
 
 // ── Formulário de registro ──────────────────────────────────────────────
 const CAMPOS = {
@@ -1720,6 +2136,9 @@ async function abrir() {
 let _filtroTimer = null;
 Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
+  buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
+  novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
+  novoInforme, salvarInforme, baixarAnexoForagido,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
