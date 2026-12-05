@@ -272,6 +272,22 @@ body.tc-aberta{overflow:hidden}
 .int-informe-meta{font-size:11.5px;color:var(--neutral-500);margin-top:3px}
 .int-informe-acoes{display:flex;gap:6px;flex-wrap:wrap}
 .int-informe-acoes button{min-height:32px;height:32px;padding:0 10px;font-size:11.5px}
+.int-informe{cursor:pointer}
+.int-informe-acoes button{cursor:pointer}
+.int-relatorio{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.75fr);gap:14px}
+.int-relatorio-principal,.int-relatorio-mapa,.int-relatorio-fotos{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:16px}
+.int-relatorio-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.int-relatorio-meta div{border:1px solid #EEF2F7;border-radius:9px;padding:9px 10px;background:#FAFBFC}
+.int-relatorio-meta small{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;color:var(--neutral-500);font-weight:700;margin-bottom:3px}
+.int-relatorio-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.int-relatorio-avaliacao div{border:1px solid var(--border);border-radius:9px;padding:10px;font-size:11.5px;color:var(--neutral-600)}
+.int-relatorio-avaliacao b{display:block;margin-top:4px;font-size:14px;color:var(--neutral-900)}
+.int-relatorio-galeria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.int-relatorio-galeria figure{margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
+.int-relatorio-galeria img{display:block;width:100%;height:180px;object-fit:cover;cursor:zoom-in}
+.int-relatorio-galeria figcaption{padding:8px;font-size:11.5px;line-height:1.35;color:var(--neutral-600)}
+.int-relatorio-mapa{height:320px;margin-top:12px;z-index:0}
+.int-relatorio-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
 .int-informe-avaliacao div b{display:block;color:var(--neutral-900);margin-top:3px;font-size:13px}
@@ -294,7 +310,7 @@ body.tc-aberta{overflow:hidden}
 .int-upload-preview figcaption input{height:34px!important;min-height:34px!important;padding:0 8px!important;font-size:11.5px!important;border:1px solid #CBD5E1!important;border-radius:7px!important;margin-top:5px}
 .int-upload-preview button{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:7px;background:rgba(15,23,42,.82);color:#fff;cursor:pointer;font-size:13px}
 .int-foragido-map{height:280px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
-@media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}}
+@media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}.int-relatorio{grid-template-columns:1fr}.int-relatorio-meta,.int-relatorio-avaliacao{grid-template-columns:1fr}.int-relatorio-galeria{grid-template-columns:1fr}.int-relatorio-galeria img{height:220px}}
 .int-trava{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .int-trava .bx{background:#fff;border-radius:16px;padding:24px;max-width:380px;width:100%}
 .int-classif{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;font-weight:700;color:#B91C1C;border:1px solid #FECACA;background:#FEF2F2;padding:3px 8px;border-radius:6px}
@@ -573,8 +589,8 @@ function viewFichaForagido(id) {
             const responsavel = i.responsavel_id && String(i.responsavel_id) === String(CU.id);
             const podeAlterar = dentro24h && responsavel && pode('editar');
             const restanteH = dentro24h ? Math.max(1, Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - criadoMs)) / 3600000)) : 0;
-            const acoes = podeAlterar ? `<div class="int-informe-acoes"><span class="int-tag">Editar por ${restanteH}h</span><button class="btn btn-outline btn-sm" onclick="INT.novoInforme('${e(id)}','${e(i.id)}')">Editar</button><button class="btn btn-outline btn-sm" style="color:#B91C1C" onclick="INT.apagarInforme('${e(i.id)}')">Apagar</button></div>` : '';
-            return `<article class="int-informe ${i.continuar_vigilancia === 'SIM' ? 'aviso' : ''}">
+            const acoes = podeAlterar ? `<div class="int-informe-acoes"><span class="int-tag">Editar por ${restanteH}h</span><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();INT.novoInforme('${e(id)}','${e(i.id)}')">Editar</button><button class="btn btn-outline btn-sm" style="color:#B91C1C" onclick="event.stopPropagation();INT.apagarInforme('${e(i.id)}')">Apagar</button></div>` : '';
+            return `<article class="int-informe ${i.continuar_vigilancia === 'SIM' ? 'aviso' : ''}" onclick="INT.abrirInformeDetalhe('${e(i.id)}','${e(id)}')">
               <div class="int-informe-head"><div><b>${e(i.titulo)}</b><div class="int-informe-meta">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))} · lançado por ${e(i.responsavel_nome || '—')} em ${dataHoraBR(i.criado_em)}</div></div>${acoes}</div>
               <p style="font-size:13px;color:var(--neutral-700);line-height:1.5;margin:10px 0">${e(i.descricao)}</p>
               ${i.endereco ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Endereço:</b> ${e(i.endereco)}${i.gmaps_link ? ` · <a href="${e(i.gmaps_link)}" target="_blank" rel="noopener">Google Maps</a>` : i.lat != null ? ` · <a href="https://www.google.com/maps?q=${i.lat},${i.lng}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>` : ''}
@@ -915,6 +931,107 @@ async function salvarInforme(alertaId) {
   } catch (err) {
     toast(err.message || 'Erro ao salvar informe.', 'error');
   } finally { hideOv(); }
+}
+
+function abrirInformeDetalhe(informeId, alertaId) {
+  const i = S.informers.find(x => x.id === informeId);
+  if (!i) return toast('Informe não encontrado.', 'error');
+  const alerta = S.foragidos.find(a => a.id === (alertaId || i.alerta_id));
+  const nomeAlvo = alerta ? alerta.nome : 'Foragido';
+  const vSimNao = k => i[k] === 'SIM' ? 'SIM' : i[k] === 'NAO' ? 'NÃO' : 'Não informado';
+  const veiculos = Array.isArray(i.veiculos) ? i.veiculos.map(v => typeof v === 'string' ? v : v.descricao || v.placa || '').filter(Boolean).join('; ') : '';
+  const mapaUrl = i.gmaps_link && /^https?:/i.test(i.gmaps_link)
+    ? i.gmaps_link
+    : i.lat != null && i.lng != null
+      ? `https://www.google.com/maps?q=${i.lat},${i.lng}`
+      : i.endereco
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.endereco)}`
+        : null;
+  modal(`Informe · ${e(i.titulo)}`, `
+    <div class="int-relatorio">
+      <div class="int-relatorio-principal">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px">
+          <div>
+            <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--neutral-500);font-weight:700">Foragido</div>
+            <div style="font-size:16px;font-weight:800;color:var(--neutral-900);margin-top:2px">${e(nomeAlvo)}</div>
+          </div>
+          <span class="int-tag">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))}</span>
+        </div>
+        <div class="int-relatorio-meta">
+          <div><small>Lançado por</small>${e(i.responsavel_nome || '—')}</div>
+          <div><small>Registrado em</small>${dataHoraBR(i.criado_em)}</div>
+          <div><small>Endereço relacionado</small>${e(i.endereco || 'Não informado')}</div>
+          <div><small>Pontos de referência</small>${e(i.pontos_referencia || 'Não informados')}</div>
+        </div>
+        <h3 style="font-size:13px;margin:14px 0 6px">Descrição da atividade</h3>
+        <div style="font-size:13.5px;line-height:1.65;color:var(--neutral-700);white-space:pre-wrap">${e(i.descricao)}</div>
+        ${veiculos ? `<div style="margin-top:12px;font-size:12.5px"><b>Veículos relacionados:</b> ${e(veiculos)}</div>` : ''}
+        <div class="int-relatorio-avaliacao">
+          <div>Visual do alvo?<b>${vSimNao('visual_alvo')}</b></div>
+          <div>O endereço pertence ao alvo?<b>${vSimNao('endereco_pertence_alvo')}</b></div>
+          <div>Continuar vigilância/acompanhamento?<b>${vSimNao('continuar_vigilancia')}</b></div>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:9px;padding:10px;background:#FAFBFC;font-size:12.5px;line-height:1.55"><b>Observações:</b> ${e(i.observacoes_avaliacao)}</div>
+        <div class="int-relatorio-acoes">
+          ${mapaUrl ? `<a class="btn btn-primary btn-sm" href="${e(mapaUrl)}" target="_blank" rel="noopener">Abrir localização no mapa</a>` : ''}
+          ${i.lat != null && i.lng != null ? `<span class="int-tag">Lat ${e(i.lat)} · Long ${e(i.lng)}</span>` : ''}
+        </div>
+        ${i.lat != null && i.lng != null || i.endereco || i.gmaps_link ? `<div id="intRelatorioMapa_${e(i.id)}" class="int-relatorio-mapa"></div>` : ''}
+      </div>
+      <aside class="int-relatorio-fotos">
+        <h3 style="font-size:13px;margin:0 0 10px">Fotos e anexos</h3>
+        <div id="intRelatorioAnexos_${e(i.id)}" class="int-vazio">Carregando fotos e anexos...</div>
+      </aside>
+    </div>
+    <div class="row-btns" style="margin-top:14px"><button class="btn btn-outline" onclick="INT.fechar()">Fechar</button></div>`, true);
+  setTimeout(() => {
+    preencherRelatorioAnexos(i);
+    renderMapaInforme(i);
+  }, 40);
+  aud('ver_informe_foragido', 'int_foragidos_informes', i.id);
+}
+
+async function preencherRelatorioAnexos(i) {
+  const el = document.getElementById(`intRelatorioAnexos_${i.id}`);
+  if (!el) return;
+  const anexos = Array.isArray(i.anexos) ? i.anexos : [];
+  if (!anexos.length) { el.className = 'int-vazio'; el.innerHTML = 'Nenhuma fotografia ou documento anexado.'; return; }
+  const items = [];
+  for (const a of anexos) {
+    if (/^image\//.test(a.mime || '')) {
+      try {
+        const { data, error } = await supabase.storage.from('int-foragidos').download(a.storage_path);
+        if (!error && data) items.push({ tipo: 'imagem', url: URL.createObjectURL(data), legenda: a.legenda || a.nome_arquivo || 'Foto', nome: a.nome_arquivo || 'foto' });
+      } catch (_) {}
+    } else {
+      items.push({ tipo: 'pdf', legenda: a.legenda || a.nome_arquivo || 'Documento', storage_path: a.storage_path, nome: a.nome_arquivo || 'documento.pdf' });
+    }
+  }
+  if (!items.length) { el.className = 'int-vazio'; el.innerHTML = 'Os anexos não puderam ser carregados.'; return; }
+  el.className = 'int-relatorio-galeria';
+  el.innerHTML = items.map(a => a.tipo === 'imagem'
+    ? `<figure><img src="${a.url}" alt="${e(a.legenda)}" onclick="lbOpen(this.src)"><figcaption>${e(a.legenda)}</figcaption></figure>`
+    : `<figure><div style="height:180px;display:flex;align-items:center;justify-content:center">${ICON('pdf',{size:36})}</div><figcaption>${e(a.legenda)}</figcaption><div style="padding:0 8px 8px"><button class="btn btn-outline btn-sm" onclick="INT.baixarAnexoForagido('${e(a.storage_path)}','${e(a.nome)}')">Abrir documento</button></div></figure>`).join('');
+}
+
+function renderMapaInforme(i) {
+  let coords = i.lat != null && i.lng != null ? { lat: +i.lat, lng: +i.lng } : null;
+  if (!coords && i.gmaps_link && typeof c3ParseGmaps === 'function') {
+    const g = c3ParseGmaps(i.gmaps_link);
+    if (g && g.lat != null && g.lng != null) coords = { lat: g.lat, lng: g.lng };
+  }
+  const el = document.getElementById(`intRelatorioMapa_${i.id}`);
+  if (!el) return;
+  if (!coords) {
+    if (i.gmaps_link || i.endereco) el.innerHTML = `<div class="int-vazio">Use o botão acima para abrir a localização no mapa.</div>`;
+    else el.innerHTML = `<div class="int-vazio">Nenhuma localização informada.</div>`;
+    return;
+  }
+  if (!window.L) { el.innerHTML = `<div class="int-vazio">Mapa indisponível neste carregamento.</div>`; return; }
+  const map = L.map(el, { zoomControl: true }).setView([coords.lat, coords.lng], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+  L.marker([coords.lat, coords.lng]).addTo(map).bindPopup(i.endereco ? e(i.endereco) : i.titulo);
+  setTimeout(() => map.invalidateSize(), 100);
 }
 
 async function apagarInforme(informeId) {
@@ -2269,7 +2386,7 @@ Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
-  novoInforme, salvarInforme, apagarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
+  novoInforme, salvarInforme, apagarInforme, abrirInformeDetalhe, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
