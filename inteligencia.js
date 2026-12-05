@@ -287,7 +287,7 @@ body.tc-aberta{overflow:hidden}
 .int-relatorio-galeria img{display:block;width:100%;height:180px;object-fit:cover;cursor:zoom-in}
 .int-relatorio-galeria figcaption{padding:8px;font-size:11.5px;line-height:1.35;color:var(--neutral-600)}
 .int-relatorio-mapa{height:320px;margin-top:12px;z-index:0}
-.int-relatorio-mapa iframe{width:100%;height:100%;border:0;border-radius:10px;display:block}
+.int-relatorio-mapa{position:relative;overflow:hidden}
 .int-relatorio-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
@@ -1019,7 +1019,11 @@ function renderMapaInforme(i) {
   const el = document.getElementById(`intRelatorioMapa_${i.id}`);
   if (!el) return;
 
+  const naRegiao = (lat, lng) => Number.isFinite(+lat) && Number.isFinite(+lng) &&
+    +lat >= -15.86 && +lat <= -15.50 && +lng >= -48.45 && +lng <= -48.02;
+
   let coords = i.lat != null && i.lng != null ? { lat: +i.lat, lng: +i.lng } : null;
+  if (coords && !naRegiao(coords.lat, coords.lng)) coords = null;
   if (!coords && i.gmaps_link) {
     let m = i.gmaps_link.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
     if (!m) m = i.gmaps_link.match(/[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
@@ -1030,21 +1034,47 @@ function renderMapaInforme(i) {
     const g = c3ParseGmaps(i.gmaps_link);
     if (g && g.lat != null && g.lng != null) coords = { lat: g.lat, lng: g.lng };
   }
+  if (coords && !naRegiao(coords.lat, coords.lng)) coords = null;
 
   if (!coords && !i.endereco && !i.gmaps_link) {
     el.innerHTML = `<div class="int-vazio">Nenhuma localização informada.</div>`;
     return;
   }
 
-  const consulta = coords
-    ? `${coords.lat},${coords.lng}`
-    : i.endereco
-      ? i.endereco + (i.pontos_referencia ? ` · ${i.pontos_referencia}` : '')
-      : i.gmaps_link;
-  const embedUrl = coords
-    ? `https://www.google.com/maps?q=${encodeURIComponent(consulta)}&z=16&output=embed`
-    : `https://www.google.com/maps?q=${encodeURIComponent(consulta)}&z=15&output=embed`;
-  el.innerHTML = `<iframe title="Mapa da localização informada" src="${e(embedUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  const centroBrazlandia = [-15.6809, -48.1943];
+  const limites = L.latLngBounds([[-15.86,-48.45],[-15.50,-48.02]]);
+  const desenhar = ponto => {
+    if (!window.L) { el.innerHTML = `<div class="int-vazio">Mapa indisponível neste carregamento.</div>`; return; }
+    const final = ponto && naRegiao(ponto.lat, ponto.lng) ? ponto : { lat: centroBrazlandia[0], lng: centroBrazlandia[1] };
+    el.innerHTML = '';
+    const map = L.map(el, { zoomControl: true, minZoom: 10, maxZoom: 19, maxBounds: limites, maxBoundsViscosity: 0.8 })
+      .setView([final.lat, final.lng], ponto ? 16 : 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19
+    }).addTo(map);
+    L.marker([final.lat, final.lng]).addTo(map).bindPopup(
+      e(i.endereco || i.titulo || 'Localização informada')
+    ).openPopup();
+    setTimeout(() => map.invalidateSize(), 100);
+  };
+
+  if (coords) {
+    desenhar(coords);
+    return;
+  }
+
+  const consulta = [i.endereco, i.pontos_referencia, 'Brazlândia, DF'].filter(Boolean).join(', ');
+  el.innerHTML = `<div class="int-vazio">Localizando no mapa de Brazlândia...</div>`;
+  fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(consulta)}`, {
+    headers: { 'Accept': 'application/json', 'Accept-Language': 'pt-BR' }
+  }).then(r => r.ok ? r.json() : []).then(r => {
+    const encontrado = Array.isArray(r) && r[0];
+    const ponto = encontrado && naRegiao(encontrado.lat, encontrado.lon)
+      ? { lat: +encontrado.lat, lng: +encontrado.lon }
+      : null;
+    desenhar(ponto);
+  }).catch(() => desenhar(null));
 }
 
 async function apagarInforme(informeId) {
