@@ -270,6 +270,8 @@ body.tc-aberta{overflow:hidden}
 .int-informe-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
 .int-informe-head b{font-size:14px;color:var(--neutral-900)}
 .int-informe-meta{font-size:11.5px;color:var(--neutral-500);margin-top:3px}
+.int-informe-acoes{display:flex;gap:6px;flex-wrap:wrap}
+.int-informe-acoes button{min-height:32px;height:32px;padding:0 10px;font-size:11.5px}
 .int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
 .int-informe-avaliacao div b{display:block;color:var(--neutral-900);margin-top:3px;font-size:13px}
@@ -566,8 +568,14 @@ function viewFichaForagido(id) {
         <div class="int-card"><h3>Linha do tempo · ${infos.length} informe(s)</h3>
           ${infos.length ? `<div class="int-foragido-timeline">${infos.map(i => {
             const vSimNao = k => i[k] === 'SIM' ? 'SIM' : i[k] === 'NAO' ? 'NÃO' : 'Não informado';
+            const criadoMs = i.criado_em ? new Date(i.criado_em).getTime() : 0;
+            const dentro24h = criadoMs > 0 && (Date.now() - criadoMs) <= 24 * 60 * 60 * 1000;
+            const responsavel = i.responsavel_id && String(i.responsavel_id) === String(CU.id);
+            const podeAlterar = dentro24h && responsavel && pode('editar');
+            const restanteH = dentro24h ? Math.max(1, Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - criadoMs)) / 3600000)) : 0;
+            const acoes = podeAlterar ? `<div class="int-informe-acoes"><span class="int-tag">Editar por ${restanteH}h</span><button class="btn btn-outline btn-sm" onclick="INT.novoInforme('${e(id)}','${e(i.id)}')">Editar</button><button class="btn btn-outline btn-sm" style="color:#B91C1C" onclick="INT.apagarInforme('${e(i.id)}')">Apagar</button></div>` : '';
             return `<article class="int-informe ${i.continuar_vigilancia === 'SIM' ? 'aviso' : ''}">
-              <div class="int-informe-head"><div><b>${e(i.titulo)}</b><div class="int-informe-meta">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))} · lançado por ${e(i.responsavel_nome || '—')} em ${dataHoraBR(i.criado_em)}</div></div></div>
+              <div class="int-informe-head"><div><b>${e(i.titulo)}</b><div class="int-informe-meta">${dataBR(i.atividade_data)} · ${e(String(i.atividade_hora || '').slice(0,5))} · lançado por ${e(i.responsavel_nome || '—')} em ${dataHoraBR(i.criado_em)}</div></div>${acoes}</div>
               <p style="font-size:13px;color:var(--neutral-700);line-height:1.5;margin:10px 0">${e(i.descricao)}</p>
               ${i.endereco ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Endereço:</b> ${e(i.endereco)}${i.gmaps_link ? ` · <a href="${e(i.gmaps_link)}" target="_blank" rel="noopener">Google Maps</a>` : i.lat != null ? ` · <a href="https://www.google.com/maps?q=${i.lat},${i.lng}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>` : ''}
               ${i.pontos_referencia ? `<div style="font-size:12.5px;margin-bottom:8px"><b>Pontos de referência:</b> ${e(i.pontos_referencia)}</div>` : ''}
@@ -743,23 +751,38 @@ async function salvarNovoForagido() {
   } finally { hideOv(); }
 }
 
-function novoInforme(alertaId) {
-  if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+let _intInformeEditandoId = null;
+function novoInforme(alertaId, informeId) {
+  const editando = informeId ? S.informers.find(i => i.id === informeId) : null;
+  if (editando) {
+    const criadoMs = editando.criado_em ? new Date(editando.criado_em).getTime() : 0;
+    if (!criadoMs || Date.now() - criadoMs > 24 * 60 * 60 * 1000) return toast('O prazo de 24 horas para editar terminou.', 'error');
+    if (String(editando.responsavel_id) !== String(CU.id)) return toast('Somente quem lançou este informe pode editar.', 'error');
+    if (!pode('editar')) return toast('Sem permissão para editar informes.', 'error');
+  } else if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+  _intInformeEditandoId = editando ? editando.id : null;
   _intInfAnexoFiles.forEach(x => { if (x.url) URL.revokeObjectURL(x.url); });
   _intInfAnexoFiles = [];
+  if (editando) {
+    (Array.isArray(editando.anexos) ? editando.anexos : []).forEach(a => {
+      _intInfAnexoFiles.push({ existing: true, legenda: a.legenda || '', file: { name: a.nome_arquivo || 'Anexo', type: a.mime || 'application/octet-stream' }, anexo: a, url: null });
+    });
+  }
   const agora = new Date();
-  modal('Novo informe / atividade', `
+  const atividadeData = editando ? editando.atividade_data : agora.toISOString().slice(0,10);
+  const atividadeHora = editando ? String(editando.atividade_hora || '').slice(0,5) : `${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}`;
+  modal(editando ? 'Editar informe / atividade' : 'Novo informe / atividade', `
     <div class="int-form">
-      ${campo('Título do informe *', '<input id="intInfTitulo">', 'full')}
-      ${campo('Data da atividade *', `<input id="intInfData" type="date" value="${agora.toISOString().slice(0,10)}">`)}
-      ${campo('Horário da atividade *', `<input id="intInfHora" type="time" value="${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}">`)}
-      ${campo('Descrição detalhada *', '<textarea id="intInfDescricao" placeholder="Descreva os fatos, fontes e diligências realizadas."></textarea>', 'full')}
-      ${campo('Endereço relacionado', '<input id="intInfEndereco">', 'full')}
-      ${campo('Link do Google Maps', '<input id="intInfLink" placeholder="Cole o link completo">', 'full')}
-      ${campo('Latitude', '<input id="intInfLat" inputmode="decimal">')}
-      ${campo('Longitude', '<input id="intInfLng" inputmode="decimal">')}
-      ${campo('Veículos relacionados', '<textarea id="intInfVeiculos" placeholder="Uma linha por veículo: placa, marca/modelo, cor."></textarea>', 'full')}
-      ${campo('Pontos de referência', '<textarea id="intInfPontos" placeholder="Ex.: residência azul ao lado da padaria, portão preto, placa da rua..."></textarea>', 'full')}
+      ${campo('Título do informe *', `<input id="intInfTitulo" value="${e(editando ? editando.titulo : '')}">`, 'full')}
+      ${campo('Data da atividade *', `<input id="intInfData" type="date" value="${atividadeData}">`)}
+      ${campo('Horário da atividade *', `<input id="intInfHora" type="time" value="${atividadeHora}">`)}
+      ${campo('Descrição detalhada *', `<textarea id="intInfDescricao" placeholder="Descreva os fatos, fontes e diligências realizadas.">${e(editando ? editando.descricao : '')}</textarea>`, 'full')}
+      ${campo('Endereço relacionado', `<input id="intInfEndereco" value="${e(editando ? editando.endereco : '')}">`, 'full')}
+      ${campo('Link do Google Maps', `<input id="intInfLink" value="${e(editando ? editando.gmaps_link : '')}" placeholder="Cole o link completo">`, 'full')}
+      ${campo('Latitude', `<input id="intInfLat" inputmode="decimal" value="${e(editando && editando.lat != null ? editando.lat : '')}">`)}
+      ${campo('Longitude', `<input id="intInfLng" inputmode="decimal" value="${e(editando && editando.lng != null ? editando.lng : '')}">`)}
+      ${campo('Veículos relacionados', `<textarea id="intInfVeiculos" placeholder="Uma linha por veículo: placa, marca/modelo, cor.">${e(editando ? (Array.isArray(editando.veiculos) ? editando.veiculos.map(v => typeof v === 'string' ? v : v.descricao || v.placa || '').join('\n') : '') : '')}</textarea>`, 'full')}
+      ${campo('Pontos de referência', `<textarea id="intInfPontos" placeholder="Ex.: residência azul ao lado da padaria, portão preto, placa da rua...">${e(editando ? editando.pontos_referencia : '')}</textarea>`, 'full')}
       ${campo('Fotografias do local e anexos', `
         <label class="int-upload" for="intInfAnexos">
           <input id="intInfAnexos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="INT.previewAnexos(this)">
@@ -772,12 +795,13 @@ function novoInforme(alertaId) {
     </div>
     <div class="int-card" style="margin-top:12px">
       <h3>Avaliação do informe</h3>
-      ${campo('Visual do alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfVisual" value="SIM"> SIM</label><label><input type="radio" name="intInfVisual" value="NAO"> NÃO</label></div>`, 'full')}
-      ${campo('O endereço pertence ao alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfEnderecoAlvo" value="SIM"> SIM</label><label><input type="radio" name="intInfEnderecoAlvo" value="NAO"> NÃO</label></div>`, 'full')}
-      ${campo('Deve-se continuar a vigilância/acompanhamento?', `<div class="int-sim-nao"><label><input type="radio" name="intInfContinuar" value="SIM"> SIM</label><label><input type="radio" name="intInfContinuar" value="NAO"> NÃO</label></div>`, 'full')}
-      ${campo('Observações *', '<textarea id="intInfObsAvaliacao" placeholder="Descreva as informações relevantes, observações e considerações sobre o informe."></textarea>', 'full')}
+      ${campo('Visual do alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfVisual" value="SIM"${editando && editando.visual_alvo === 'SIM' ? ' checked' : ''}> SIM</label><label><input type="radio" name="intInfVisual" value="NAO"${editando && editando.visual_alvo === 'NAO' ? ' checked' : ''}> NÃO</label></div>`, 'full')}
+      ${campo('O endereço pertence ao alvo?', `<div class="int-sim-nao"><label><input type="radio" name="intInfEnderecoAlvo" value="SIM"${editando && editando.endereco_pertence_alvo === 'SIM' ? ' checked' : ''}> SIM</label><label><input type="radio" name="intInfEnderecoAlvo" value="NAO"${editando && editando.endereco_pertence_alvo === 'NAO' ? ' checked' : ''}> NÃO</label></div>`, 'full')}
+      ${campo('Deve-se continuar a vigilância/acompanhamento?', `<div class="int-sim-nao"><label><input type="radio" name="intInfContinuar" value="SIM"${editando && editando.continuar_vigilancia === 'SIM' ? ' checked' : ''}> SIM</label><label><input type="radio" name="intInfContinuar" value="NAO"${editando && editando.continuar_vigilancia === 'NAO' ? ' checked' : ''}> NÃO</label></div>`, 'full')}
+      ${campo('Observações *', `<textarea id="intInfObsAvaliacao" placeholder="Descreva as informações relevantes, observações e considerações sobre o informe.">${e(editando ? editando.observacoes_avaliacao : '')}</textarea>`, 'full')}
     </div>
-    <div class="row-btns" style="margin-top:12px"><button class="btn btn-outline" onclick="INT.fechar()">Cancelar</button><button class="btn btn-primary" onclick="INT.salvarInforme('${e(alertaId)}')">Salvar informe</button></div>`, true);
+    <div class="row-btns" style="margin-top:12px"><button class="btn btn-outline" onclick="INT.fechar()">Cancelar</button><button class="btn btn-primary" onclick="INT.salvarInforme('${e(alertaId)}')">${editando ? 'Salvar alteração' : 'Salvar informe'}</button></div>`, true);
+  if (editando) setTimeout(renderPreviewAnexos, 20);
 }
 function radioInfo(nome) {
   const el = document.querySelector(`input[name="${nome}"]:checked`);
@@ -796,7 +820,9 @@ function previewAnexos(input) {
 function renderPreviewAnexos() {
   const el = document.getElementById('intInfAnexosPreview');
   if (!el) return;
-  el.innerHTML = _intInfAnexoFiles.map((x, i) => x.file.type === 'application/pdf'
+  el.innerHTML = _intInfAnexoFiles.map((x, i) => x.existing
+    ? `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><div style="height:116px;display:flex;align-items:center;justify-content:center;color:#64748B">${/^image\//.test(x.file.type) ? ICON('anexo',{size:32}) : ICON('pdf',{size:32})}</div><figcaption>${e(x.file.name)}<input id="intInfLegenda_${i}" type="text" maxlength="180" placeholder="Legenda obrigatória *" value="${e(x.legenda || '')}" oninput="INT.atualizarLegendaAnexo(${i},this.value)"></figcaption></figure>`
+    : x.file.type === 'application/pdf'
     ? `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><div style="height:116px;display:flex;align-items:center;justify-content:center;color:#64748B">${ICON('pdf',{size:32})}</div><figcaption>${e(x.file.name)}<input id="intInfLegenda_${i}" type="text" maxlength="180" placeholder="Legenda obrigatória *" value="${e(x.legenda || '')}" oninput="INT.atualizarLegendaAnexo(${i},this.value)"></figcaption></figure>`
     : `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><img src="${x.url}" alt="${e(x.file.name)}"><figcaption>${e(x.file.name)}<input id="intInfLegenda_${i}" type="text" maxlength="180" placeholder="Legenda obrigatória *" value="${e(x.legenda || '')}" oninput="INT.atualizarLegendaAnexo(${i},this.value)"></figcaption></figure>`).join('');
 }
@@ -810,7 +836,13 @@ function atualizarLegendaAnexo(i, texto) {
   if (_intInfAnexoFiles[i]) _intInfAnexoFiles[i].legenda = texto;
 }
 async function salvarInforme(alertaId) {
-  if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
+  if (_intInformeEditandoId) {
+    const existente = S.informers.find(i => i.id === _intInformeEditandoId);
+    if (!existente) return toast('Informe não encontrado.', 'error');
+    if (String(existente.responsavel_id) !== String(CU.id)) return toast('Somente quem lançou este informe pode editar.', 'error');
+    if (Date.now() - new Date(existente.criado_em).getTime() > 24 * 60 * 60 * 1000) return toast('O prazo de 24 horas para editar terminou.', 'error');
+    if (!pode('editar')) return toast('Sem permissão para editar informes.', 'error');
+  } else if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
   const titulo = val('intInfTitulo');
   const data = val('intInfData');
   const hora = val('intInfHora');
@@ -844,6 +876,10 @@ async function salvarInforme(alertaId) {
   try {
     const anexos = [];
     for (const item of _intInfAnexoFiles) {
+      if (item.existing && item.anexo) {
+        anexos.push({ ...item.anexo, legenda: String(item.legenda || '').trim() });
+        continue;
+      }
       const f = item.file;
       const legenda = String(item.legenda || '').trim();
       if (!legenda) throw new Error(`Informe a legenda obrigatória da fotografia/documento: ${f.name}`);
@@ -859,17 +895,51 @@ async function salvarInforme(alertaId) {
       pontos_referencia: val('intInfPontos') || null,
       veiculos, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo,
       continuar_vigilancia: continuar, observacoes_avaliacao: obs, anexos };
-    const r = (await req('POST', 'int_foragidos_informes', reg))[0];
-    S.informers.unshift(r);
-    aud('foragido_informe', 'int_foragidos_informes', r.id, { alerta_id: alertaId, titulo, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo, continuar_vigilancia: continuar });
+    let r;
+    if (_intInformeEditandoId) {
+      r = (await req('PATCH', `int_foragidos_informes?id=eq.${_intInformeEditandoId}`, reg))[0];
+      aud('foragido_informe_editar', 'int_foragidos_informes', r.id, { alerta_id: alertaId, titulo });
+    } else {
+      r = (await req('POST', 'int_foragidos_informes', reg))[0];
+      aud('foragido_informe', 'int_foragidos_informes', r.id, { alerta_id: alertaId, titulo, visual_alvo: visual, endereco_pertence_alvo: enderecoAlvo, continuar_vigilancia: continuar });
+    }
+    if (_intInformeEditandoId) {
+      const idx = S.informers.findIndex(i => i.id === r.id);
+      if (idx >= 0) S.informers[idx] = r; else S.informers.unshift(r);
+    } else S.informers.unshift(r);
     fechar();
-    toast('Informe registrado na linha do tempo.', 'success');
+    toast(_intInformeEditandoId ? 'Alterações do informe salvas.' : 'Informe registrado na linha do tempo.', 'success');
+    _intInformeEditandoId = null;
     S.foragidoId = alertaId;
     render();
   } catch (err) {
     toast(err.message || 'Erro ao salvar informe.', 'error');
   } finally { hideOv(); }
 }
+
+async function apagarInforme(informeId) {
+  const i = S.informers.find(x => x.id === informeId);
+  if (!i) return toast('Informe não encontrado.', 'error');
+  if (String(i.responsavel_id) !== String(CU.id)) return toast('Somente quem lançou este informe pode apagar.', 'error');
+  if (Date.now() - new Date(i.criado_em).getTime() > 24 * 60 * 60 * 1000) return toast('O prazo de 24 horas para apagar terminou.', 'error');
+  if (!pode('editar')) return toast('Sem permissão para apagar informes.', 'error');
+  if (!confirm('Apagar este informe?\n\nEle deixará de aparecer na linha do tempo.')) return;
+  showOv('APAGANDO INFORME...');
+  try {
+    await req('PATCH', `int_foragidos_informes?id=eq.${informeId}`, {
+      removido_em: new Date().toISOString(),
+      removido_por: CU.id,
+      removido_motivo: 'Apagado pelo responsável em até 24 horas'
+    });
+    S.informers = S.informers.filter(x => x.id !== informeId);
+    aud('foragido_informe_apagar', 'int_foragidos_informes', informeId);
+    toast('Informe apagado.', 'success');
+    render();
+  } catch (err) {
+    toast(err.message || 'Não foi possível apagar o informe.', 'error');
+  } finally { hideOv(); }
+}
+
 async function baixarAnexoForagido(path, nome) {
   try {
     showOv('ABRINDO ANEXO...');
@@ -2199,7 +2269,7 @@ Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
-  novoInforme, salvarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
+  novoInforme, salvarInforme, apagarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
