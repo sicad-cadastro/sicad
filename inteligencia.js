@@ -1016,7 +1016,7 @@ async function preencherRelatorioAnexos(i) {
     : `<figure><div style="height:180px;display:flex;align-items:center;justify-content:center">${ICON('pdf',{size:36})}</div><figcaption>${e(a.legenda)}</figcaption><div style="padding:0 8px 8px"><button class="btn btn-outline btn-sm" onclick="INT.baixarAnexoForagido('${e(a.storage_path)}','${e(a.nome)}')">Abrir documento</button></div></figure>`).join('');
 }
 
-function renderMapaInforme(i) {
+async function renderMapaInforme(i) {
   const el = document.getElementById(`intRelatorioMapa_${i.id}`);
   if (!el) return;
 
@@ -1054,18 +1054,38 @@ function renderMapaInforme(i) {
     return;
   }
 
-  let consulta;
-  if (coords) {
-    consulta = `${coords.lat},${coords.lng}`;
-  } else if (i.endereco) {
-    consulta = i.endereco + ', Brazlândia - DF';
-  } else {
-    consulta = i.gmaps_link;
+  if (!coords && i.endereco && typeof geocodeAddress === 'function') {
+    el.innerHTML = `<div class="int-vazio">Localizando no mapa...</div>`;
+    const geocodificado = await geocodeAddress(i.endereco, i.pontos_referencia);
+    if (geocodificado && Number.isFinite(geocodificado.lat) && Number.isFinite(geocodificado.lng)) {
+      coords = geocodificado;
+      fonte = 'Localização aproximada pelo endereço';
+    }
   }
 
-  const embedUrl = `https://www.google.com/maps?q=${encodeURIComponent(consulta)}&z=17&output=embed`;
-  el.innerHTML = `<iframe title="${e(fonte || 'Mapa da localização enviada')}" src="${e(embedUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-    <div style="position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.94);border:1px solid #CBD5E1;font-size:10.5px;color:#475569">${e(fonte || 'Localização enviada no endereço')}</div>`;
+  if (!coords) {
+    coords = { lat: -15.6760, lng: -48.1870 };
+    fonte = i.gmaps_link ? 'Abra o link para ver a localização exata' : 'Centro aproximado de Brazlândia';
+  }
+  if (!window.L) {
+    el.innerHTML = `<div class="int-vazio">Mapa indisponível neste carregamento.</div>`;
+    return;
+  }
+
+  el.innerHTML = '';
+  const mapa = L.map(el, {
+    center: [coords.lat, coords.lng],
+    zoom: coords && (i.lat != null || i.gmaps_link) ? 17 : 15,
+    zoomControl: true,
+    scrollWheelZoom: true
+  });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(mapa);
+  const popup = `<div style="min-width:180px"><b>${e(i.endereco || i.titulo || 'Localização informada')}</b><div style="font-size:11px;color:#64748B;margin-top:4px">${e(fonte)}</div></div>`;
+  L.marker([coords.lat, coords.lng]).addTo(mapa).bindPopup(popup).openPopup();
+  setTimeout(() => mapa.invalidateSize(), 100);
 }
 
 async function apagarInforme(informeId) {
