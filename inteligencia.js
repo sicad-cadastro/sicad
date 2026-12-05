@@ -288,6 +288,7 @@ body.tc-aberta{overflow:hidden}
 .int-relatorio-galeria figcaption{padding:8px;font-size:11.5px;line-height:1.35;color:var(--neutral-600)}
 .int-relatorio-mapa{height:320px;margin-top:12px;z-index:0}
 .int-relatorio-mapa{position:relative;overflow:hidden}
+.int-relatorio-mapa iframe{width:100%;height:100%;border:0;border-radius:10px;display:block}
 .int-relatorio-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .int-informe-avaliacao{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .int-informe-avaliacao div{border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11.5px;color:var(--neutral-600)}
@@ -1019,12 +1020,8 @@ function renderMapaInforme(i) {
   const el = document.getElementById(`intRelatorioMapa_${i.id}`);
   if (!el) return;
 
-  const naRegiao = (lat, lng) => Number.isFinite(+lat) && Number.isFinite(+lng) &&
-    +lat >= -15.86 && +lat <= -15.50 && +lng >= -48.45 && +lng <= -48.02;
-
   let coords = i.lat != null && i.lng != null ? { lat: +i.lat, lng: +i.lng } : null;
-  let fontePonto = coords ? 'Coordenadas enviadas' : null;
-  if (coords && !naRegiao(coords.lat, coords.lng)) { coords = null; fontePonto = null; }
+  let fonte = coords ? 'Coordenadas enviadas no informe' : null;
   if (!coords && i.gmaps_link) {
     const link = String(i.gmaps_link);
     let m = link.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
@@ -1037,60 +1034,38 @@ function renderMapaInforme(i) {
         if (!m) m = dec.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
       } catch (_) {}
     }
-    if (m) coords = { lat: Number(m[1]), lng: Number(m[2]) };
-    if (coords && naRegiao(coords.lat, coords.lng)) fontePonto = 'Ponto indicado no link';
-    else coords = null;
-  }
-  if (!coords && i.gmaps_link && typeof c3ParseGmaps === 'function') {
-    const g = c3ParseGmaps(i.gmaps_link);
-    if (g && g.lat != null && g.lng != null) {
-      const candidato = { lat: g.lat, lng: g.lng };
-      if (naRegiao(candidato.lat, candidato.lng)) {
-        coords = candidato;
-        fontePonto = 'Ponto indicado no link';
+    if (m) {
+      const linkCoords = { lat: Number(m[1]), lng: Number(m[2]) };
+      if (Number.isFinite(linkCoords.lat) && Number.isFinite(linkCoords.lng)) {
+        coords = linkCoords;
+        fonte = 'Localização enviada no link do Google Maps';
+      }
+    } else if (typeof c3ParseGmaps === 'function') {
+      const g = c3ParseGmaps(link);
+      if (g && g.lat != null && g.lng != null) {
+        coords = { lat: g.lat, lng: g.lng };
+        fonte = 'Localização enviada no link do Google Maps';
       }
     }
   }
-  if (coords && !naRegiao(coords.lat, coords.lng)) coords = null;
 
   if (!coords && !i.endereco && !i.gmaps_link) {
     el.innerHTML = `<div class="int-vazio">Nenhuma localização informada.</div>`;
     return;
   }
 
-  const centroBrazlandia = [-15.6809, -48.1943];
-  const limites = L.latLngBounds([[-15.86,-48.45],[-15.50,-48.02]]);
-  const desenhar = (ponto, fonte = 'Localização aproximada') => {
-    if (!window.L) { el.innerHTML = `<div class="int-vazio">Mapa indisponível neste carregamento.</div>`; return; }
-    const final = ponto && naRegiao(ponto.lat, ponto.lng) ? ponto : { lat: centroBrazlandia[0], lng: centroBrazlandia[1] };
-    el.innerHTML = '';
-    const map = L.map(el, { zoomControl: true, minZoom: 10, maxZoom: 19, maxBounds: limites, maxBoundsViscosity: 0.8 })
-      .setView([final.lat, final.lng], ponto ? 16 : 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19
-    }).addTo(map);
-    const popup = `<div style="min-width:180px"><b>${e(i.endereco || i.titulo || 'Localização informada')}</b><div style="font-size:11px;color:#64748B;margin-top:4px">${e(fonte)}</div></div>`;
-    L.marker([final.lat, final.lng]).addTo(map).bindPopup(popup).openPopup();
-    setTimeout(() => map.invalidateSize(), 100);
-  };
-
+  let consulta;
   if (coords) {
-    desenhar(coords, fontePonto || 'Localização informada');
-    return;
+    consulta = `${coords.lat},${coords.lng}`;
+  } else if (i.endereco) {
+    consulta = i.endereco + ', Brazlândia - DF';
+  } else {
+    consulta = i.gmaps_link;
   }
 
-  const consulta = [i.endereco, i.pontos_referencia, 'Brazlândia, DF'].filter(Boolean).join(', ');
-  el.innerHTML = `<div class="int-vazio">Localizando no mapa de Brazlândia...</div>`;
-  fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(consulta)}`, {
-    headers: { 'Accept': 'application/json', 'Accept-Language': 'pt-BR' }
-  }).then(r => r.ok ? r.json() : []).then(r => {
-    const encontrado = Array.isArray(r) && r[0];
-    const ponto = encontrado && naRegiao(encontrado.lat, encontrado.lon)
-      ? { lat: +encontrado.lat, lng: +encontrado.lon }
-      : null;
-    desenhar(ponto, ponto ? 'Localização aproximada pelo endereço' : 'Centro aproximado de Brazlândia');
-  }).catch(() => desenhar(null, 'Centro aproximado de Brazlândia'));
+  const embedUrl = `https://www.google.com/maps?q=${encodeURIComponent(consulta)}&z=17&output=embed`;
+  el.innerHTML = `<iframe title="${e(fonte || 'Mapa da localização enviada')}" src="${e(embedUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <div style="position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.94);border:1px solid #CBD5E1;font-size:10.5px;color:#475569">${e(fonte || 'Localização enviada no endereço')}</div>`;
 }
 
 async function apagarInforme(informeId) {
