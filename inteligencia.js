@@ -288,7 +288,8 @@ body.tc-aberta{overflow:hidden}
 .int-upload-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px;margin-top:10px}
 .int-upload-preview figure{position:relative;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
 .int-upload-preview img{display:block;width:100%;height:116px;object-fit:cover}
-.int-upload-preview figcaption{padding:7px 8px;font-size:10.5px;line-height:1.25;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.int-upload-preview figcaption{padding:7px 8px;font-size:10.5px;line-height:1.25;color:#64748B}
+.int-upload-preview figcaption input{height:34px!important;min-height:34px!important;padding:0 8px!important;font-size:11.5px!important;border:1px solid #CBD5E1!important;border-radius:7px!important;margin-top:5px}
 .int-upload-preview button{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:7px;background:rgba(15,23,42,.82);color:#fff;cursor:pointer;font-size:13px}
 .int-foragido-map{height:280px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
 @media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}}
@@ -577,7 +578,7 @@ function viewFichaForagido(id) {
                 <div>Continuar vigilância/acompanhamento?<b>${vSimNao('continuar_vigilancia')}</b></div>
               </div>
               <div style="font-size:12.5px;color:var(--neutral-700);margin-top:8px"><b>Observações:</b> ${e(i.observacoes_avaliacao)}</div>
-              ${Array.isArray(i.anexos) && i.anexos.length ? `<div class="int-anexos">${i.anexos.map(a => `<button class="btn btn-outline btn-sm" onclick="INT.baixarAnexoForagido('${e(a.storage_path)}','${e(a.nome_arquivo || 'anexo')}')">${e(a.nome_arquivo || 'Anexo')}</button>`).join('')}</div>` : ''}
+              ${Array.isArray(i.anexos) && i.anexos.length ? `<div class="int-anexos">${i.anexos.map(a => `<button class="btn btn-outline btn-sm" title="${e(a.legenda || '')}" onclick="INT.baixarAnexoForagido('${e(a.storage_path)}','${e(a.nome_arquivo || 'anexo')}')">${e(a.legenda || a.nome_arquivo || 'Anexo')}</button>`).join('')}</div>` : ''}
             </article>`;
           }).join('')}</div>` : '<div class="int-vazio">Nenhuma atividade registrada.</div>'}
         </div>
@@ -796,14 +797,17 @@ function renderPreviewAnexos() {
   const el = document.getElementById('intInfAnexosPreview');
   if (!el) return;
   el.innerHTML = _intInfAnexoFiles.map((x, i) => x.file.type === 'application/pdf'
-    ? `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><div style="height:116px;display:flex;align-items:center;justify-content:center;color:#64748B">${ICON('pdf',{size:32})}</div><figcaption>${e(x.file.name)}</figcaption></figure>`
-    : `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><img src="${x.url}" alt="${e(x.file.name)}"><figcaption>${e(x.file.name)}</figcaption></figure>`).join('');
+    ? `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><div style="height:116px;display:flex;align-items:center;justify-content:center;color:#64748B">${ICON('pdf',{size:32})}</div><figcaption>${e(x.file.name)}<input id="intInfLegenda_${i}" type="text" maxlength="180" placeholder="Legenda obrigatória *" value="${e(x.legenda || '')}" oninput="INT.atualizarLegendaAnexo(${i},this.value)"></figcaption></figure>`
+    : `<figure><button type="button" onclick="INT.removerAnexoPreview(${i})" title="Remover">×</button><img src="${x.url}" alt="${e(x.file.name)}"><figcaption>${e(x.file.name)}<input id="intInfLegenda_${i}" type="text" maxlength="180" placeholder="Legenda obrigatória *" value="${e(x.legenda || '')}" oninput="INT.atualizarLegendaAnexo(${i},this.value)"></figcaption></figure>`).join('');
 }
 function removerAnexoPreview(i) {
   const x = _intInfAnexoFiles[i];
   if (x && x.url) URL.revokeObjectURL(x.url);
   _intInfAnexoFiles.splice(i, 1);
   renderPreviewAnexos();
+}
+function atualizarLegendaAnexo(i, texto) {
+  if (_intInfAnexoFiles[i]) _intInfAnexoFiles[i].legenda = texto;
 }
 async function salvarInforme(alertaId) {
   if (!pode('cadastrar')) return toast('Sem permissão para lançar informes.', 'error');
@@ -833,17 +837,21 @@ async function salvarInforme(alertaId) {
     if (g && g.lat != null) { lat = g.lat; lng = g.lng; }
   }
   const veiculos = val('intInfVeiculos').split('\n').map(v => v.trim()).filter(Boolean).map(v => ({ descricao: v }));
+  const semLegenda = _intInfAnexoFiles.find(item => !String(item.legenda || '').trim());
+  if (semLegenda) return toast(`Informe a legenda obrigatória da fotografia/documento: ${semLegenda.file.name}`, 'error');
   const alerta = S.foragidos.find(a => String(a.id) === String(alertaId));
   showOv('SALVANDO INFORME...');
   try {
     const anexos = [];
     for (const item of _intInfAnexoFiles) {
       const f = item.file;
+      const legenda = String(item.legenda || '').trim();
+      if (!legenda) throw new Error(`Informe a legenda obrigatória da fotografia/documento: ${f.name}`);
       const ext = (f.name.split('.').pop() || 'anexo').replace(/[^a-z0-9]/gi, '').toLowerCase();
       const path = `${alertaId}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from('int-foragidos').upload(path, f, { contentType: f.type, upsert: false });
       if (up.error) throw new Error(up.error.message);
-      anexos.push({ storage_path: path, nome_arquivo: f.name, mime: f.type, tamanho: f.size });
+      anexos.push({ storage_path: path, nome_arquivo: f.name, mime: f.type, tamanho: f.size, legenda });
     }
     const reg = { alerta_id: alertaId, pessoa_id: alerta ? alerta.pessoa_id : null,
       titulo, atividade_data: data, atividade_hora: hora, descricao,
@@ -2191,7 +2199,7 @@ Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
-  novoInforme, salvarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview,
+  novoInforme, salvarInforme, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
