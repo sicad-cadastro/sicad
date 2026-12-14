@@ -27,6 +27,34 @@ const MEMBRO = ['Integrante declarado de', 'Integrante de'];
 const FUNCOES = { 'Liderança': 1, 'Conselho / sintonia': 2, 'Gerência': 2, 'Financeiro': 3, 'Disciplina': 3, 'Logística': 3, 'Recrutamento': 3, 'Executor': 4, 'Venda / vapor': 5, 'Olheiro': 5, 'Integrante': 4, 'Função não identificada': 5 };
 const NIVEIS = { 1: '1 — Liderança', 2: '2 — Comando intermediário', 3: '3 — Coordenação de área', 4: '4 — Execução', 5: '5 — Base / apoio' };
 const TIPOS_VINCULO = ['Integrante de', 'Subordinado a', 'Parentesco', 'Cônjuge / companheiro(a)', 'Proprietário de', 'Utiliza / conduz', 'Titular de', 'Reside em', 'Frequenta', 'Envolvido em', 'Comunica-se com', 'Associado a', 'Integrante declarado de', 'Visto com', 'Outro'];
+const DATAJUD_TRIBUNAIS = [
+  ['Tribunais Superiores', [['tst', 'TST — Tribunal Superior do Trabalho'], ['tse', 'TSE — Tribunal Superior Eleitoral'], ['stj', 'STJ — Superior Tribunal de Justiça'], ['stm', 'STM — Superior Tribunal Militar']]],
+  ['Justiça Federal', Array.from({ length: 6 }, (_, i) => [`trf${i + 1}`, `TRF${i + 1} — Tribunal Regional Federal da ${i + 1}ª Região`])],
+  ['Justiça Estadual', [
+    ['tjac', 'TJAC — Acre'], ['tjal', 'TJAL — Alagoas'], ['tjam', 'TJAM — Amazonas'], ['tjap', 'TJAP — Amapá'],
+    ['tjba', 'TJBA — Bahia'], ['tjce', 'TJCE — Ceará'], ['tjdft', 'TJDFT — Distrito Federal e Territórios'],
+    ['tjes', 'TJES — Espírito Santo'], ['tjgo', 'TJGO — Goiás'], ['tjma', 'TJMA — Maranhão'],
+    ['tjmg', 'TJMG — Minas Gerais'], ['tjms', 'TJMS — Mato Grosso do Sul'], ['tjmt', 'TJMT — Mato Grosso'],
+    ['tjpa', 'TJPA — Pará'], ['tjpb', 'TJPB — Paraíba'], ['tjpe', 'TJPE — Pernambuco'],
+    ['tjpi', 'TJPI — Piauí'], ['tjpr', 'TJPR — Paraná'], ['tjrj', 'TJRJ — Rio de Janeiro'],
+    ['tjrn', 'TJRN — Rio Grande do Norte'], ['tjro', 'TJRO — Rondônia'], ['tjrr', 'TJRR — Roraima'],
+    ['tjrs', 'TJRS — Rio Grande do Sul'], ['tjsc', 'TJSC — Santa Catarina'], ['tjse', 'TJSE — Sergipe'],
+    ['tjsp', 'TJSP — São Paulo'], ['tjto', 'TJTO — Tocantins']
+  ]],
+  ['Justiça do Trabalho', Array.from({ length: 24 }, (_, i) => [`trt${i + 1}`, `TRT${i + 1} — Tribunal Regional do Trabalho da ${i + 1}ª Região`])],
+  ['Justiça Eleitoral', [
+    ['tre-ac', 'TRE-AC — Acre'], ['tre-al', 'TRE-AL — Alagoas'], ['tre-am', 'TRE-AM — Amazonas'], ['tre-ap', 'TRE-AP — Amapá'],
+    ['tre-ba', 'TRE-BA — Bahia'], ['tre-ce', 'TRE-CE — Ceará'], ['tre-dft', 'TRE-DF — Distrito Federal'],
+    ['tre-es', 'TRE-ES — Espírito Santo'], ['tre-go', 'TRE-GO — Goiás'], ['tre-ma', 'TRE-MA — Maranhão'],
+    ['tre-mg', 'TRE-MG — Minas Gerais'], ['tre-ms', 'TRE-MS — Mato Grosso do Sul'], ['tre-mt', 'TRE-MT — Mato Grosso'],
+    ['tre-pa', 'TRE-PA — Pará'], ['tre-pb', 'TRE-PB — Paraíba'], ['tre-pe', 'TRE-PE — Pernambuco'],
+    ['tre-pi', 'TRE-PI — Piauí'], ['tre-pr', 'TRE-PR — Paraná'], ['tre-rj', 'TRE-RJ — Rio de Janeiro'],
+    ['tre-rn', 'TRE-RN — Rio Grande do Norte'], ['tre-ro', 'TRE-RO — Rondônia'], ['tre-rr', 'TRE-RR — Roraima'],
+    ['tre-rs', 'TRE-RS — Rio Grande do Sul'], ['tre-sc', 'TRE-SC — Santa Catarina'], ['tre-se', 'TRE-SE — Sergipe'],
+    ['tre-sp', 'TRE-SP — São Paulo'], ['tre-to', 'TRE-TO — Tocantins']
+  ]],
+  ['Justiça Militar Estadual', [['tjmmg', 'TJM-MG — Minas Gerais'], ['tjmrs', 'TJM-RS — Rio Grande do Sul'], ['tjmsp', 'TJM-SP — São Paulo']]]
+];
 const PERMS = [
   ['criar_dossie', 'Criar dossiês'], ['cadastrar', 'Cadastrar informações'], ['editar', 'Editar informações'],
   ['anexar', 'Anexar documentos'], ['gerar_relatorio', 'Gerar relatórios'], ['revisar_relatorio', 'Revisar relatórios'],
@@ -41,7 +69,7 @@ const SECOES = [
 ];
 const MENU = [
   ['painel', 'Painel', 'dashboard'], ['central', 'Banco central', 'consultar'],
-  ['foragidos', 'Foragidos', 'foragidos'],
+  ['foragidos', 'Foragidos', 'foragidos'], ['datajud', 'Consulta DataJud', 'consultar'],
   ['pessoa', 'Pessoas', 'usuarios'], ['veiculo', 'Veículos', 'carro'], ['telefone', 'Telefones / IDs', 'live'],
   ['ocorrencia', 'Ocorrências', 'alerta'], ['localidade', 'Localidades', 'pin'], ['organizacao', 'Organizações', 'shield'],
   ['vinculos', 'Análise de vínculos', 'web'], ['organograma', 'Organograma', 'usuarios'], ['mapa', 'Mapa', 'mapa'], ['dossies', 'Dossiês', 'pdf'],
@@ -52,7 +80,8 @@ const MENU = [
 // ── Estado ──────────────────────────────────────────────────────────────
 const S = { perms: new Set(), ents: [], dossies: [], itens: [], vinculos: [], docs: [], rels: [], andamentos: [],
             foragidos: [], informers: [], pessoasSicad: [], foragidoId: null,
-            view: 'painel', dossieId: null, filtros: {}, ok: false, carregando: null };
+            view: 'painel', dossieId: null, filtros: {}, ok: false, carregando: null,
+            datajud: { numeroProcesso: '', tribunal: '', carregando: false, resultado: null, erro: null } };
 const byId = (arr, id) => arr.find(x => x.id === id);
 const ent = id => byId(S.ents, id);
 const e = s => esc(s == null ? '' : String(s));
@@ -321,6 +350,29 @@ body.tc-aberta{overflow:hidden}
 .int-upload-preview figcaption input{height:34px!important;min-height:34px!important;padding:0 8px!important;font-size:11.5px!important;border:1px solid #CBD5E1!important;border-radius:7px!important;margin-top:5px}
 .int-upload-preview button{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:7px;background:rgba(15,23,42,.82);color:#fff;cursor:pointer;font-size:13px}
 .int-foragido-map{height:280px;border:1px solid var(--border);border-radius:12px;margin-top:12px}
+.int-datajud-form{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.int-datajud-submit{min-height:42px}
+.int-datajud-nota,.int-datajud-portal{font-size:12px;line-height:1.55;color:var(--neutral-500);margin-top:12px}
+.int-datajud-portal{padding:10px 12px;border-left:3px solid #CBD5E1;background:var(--surface);border-radius:0 8px 8px 0}
+.int-datajud-erro,.int-datajud-aviso{margin:12px 0 0;border-color:#FECACA;background:#FEF2F2;color:#991B1B}
+.int-datajud-resultados{display:grid;gap:10px;margin-top:14px}
+.int-datajud-result-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--neutral-500)}
+.int-datajud-result-head b{font-size:13px;color:var(--neutral-800)}
+.int-datajud-processo{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px}
+.int-datajud-proc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.int-datajud-numero{font-size:16px;font-weight:800;color:var(--neutral-900);font-variant-numeric:tabular-nums}
+.int-datajud-tribunal{font-size:12px;color:var(--neutral-500);margin-top:3px}
+.int-datajud-dados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.int-datajud-dados div{min-width:0;border:1px solid #EEF2F7;border-radius:9px;padding:9px 10px;background:#FAFBFC}
+.int-datajud-dados small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--neutral-500);font-weight:700;margin-bottom:4px}
+.int-datajud-dados b{font-size:12.5px;line-height:1.4;color:var(--neutral-800);overflow-wrap:anywhere}
+.int-datajud-movs{border-top:1px solid var(--border);padding-top:12px}
+.int-datajud-movs h3{margin:0 0 8px;font-size:13px;color:var(--neutral-800)}
+.int-datajud-movs ol{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.int-datajud-movs li{display:grid;grid-template-columns:145px minmax(0,1fr);gap:10px;font-size:12px;line-height:1.45}
+.int-datajud-movs time{color:var(--neutral-500);font-variant-numeric:tabular-nums}
+.int-datajud-movs li span{color:var(--neutral-800);overflow-wrap:anywhere}
+.int-datajud-consultado{margin-top:8px;font-size:11.5px;color:var(--neutral-500)}
 @media(max-width:900px){.int-foragido-ficha{grid-template-columns:1fr}.int-informe-avaliacao{grid-template-columns:1fr}.int-relatorio{grid-template-columns:1fr}.int-relatorio-meta,.int-relatorio-avaliacao{grid-template-columns:1fr}.int-relatorio-galeria{grid-template-columns:1fr}.int-relatorio-galeria img{height:220px}}
 .int-trava{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .int-trava .bx{background:#fff;border-radius:16px;padding:24px;max-width:380px;width:100%}
@@ -331,6 +383,9 @@ body.tc-aberta{overflow:hidden}
   .int-nav .int-nav-tit{display:none}
   .int-nav button{padding:8px 11px;font-size:12.5px}
   .int-grid2,.int-form,.int-dl,.int-chk{grid-template-columns:1fr}
+  .int-datajud-form,.int-datajud-dados{grid-template-columns:1fr}
+  .int-datajud-submit{width:100%}
+  .int-datajud-movs li{grid-template-columns:1fr;gap:2px}
   .int-net,.int-map{height:420px}
   .int-org{height:520px}
   .vn-net{height:480px}
@@ -402,7 +457,7 @@ function render() {
   if (!root.querySelector('.int-wrap')) {
     root.innerHTML = `<div class="int-wrap"><aside class="int-nav" id="intNav"></aside><main class="int-main" id="intMain"></main></div>`;
   }
-  const grupos = [['Visão geral', ['painel', 'central']], ['Operações', ['foragidos']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
+  const grupos = [['Visão geral', ['painel', 'central']], ['Operações', ['foragidos', 'datajud']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
                   ['Análise', ['vinculos', 'organograma', 'mapa', 'dossies', 'documentos', 'relatorios']], ['Controle', ['acessos', 'auditoria']]];
   document.getElementById('intNav').innerHTML = grupos.map(([g, ids]) => {
     const itens = ids.map(id => MENU.find(m => m[0] === id)).filter(m => !m[3] || pode(m[3]));
@@ -421,6 +476,107 @@ function cabecalho(t, sub, acoes = '') {
 
 // ── VIEWS ───────────────────────────────────────────────────────────────
 const VIEWS = {}, AFTER = {};
+
+function numeroCnjValido(valor) {
+  const texto = String(valor || '').trim();
+  if (!/^[\d.\-\s]+$/.test(texto)) return null;
+  const digitos = texto.replace(/\D/g, '');
+  if (digitos.length !== 20) return null;
+  const base = digitos.slice(0, 7) + digitos.slice(9) + '00';
+  return Number(digitos.slice(7, 9)) === Number(98n - (BigInt(base) % 97n)) ? digitos : null;
+}
+function numeroCnjFormatado(valor) {
+  const n = numeroCnjValido(valor);
+  return n ? n.replace(/^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/, '$1-$2.$3.$4.$5.$6') : e(valor);
+}
+function dataJudDataBR(valor) {
+  const m = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
+}
+function dataJudTribunaisOptions(selecionado) {
+  return '<option value="">Selecione o tribunal</option>' + DATAJUD_TRIBUNAIS.map(([grupo, itens]) =>
+    `<optgroup label="${e(grupo)}">${itens.map(([alias, nome]) => `<option value="${e(alias)}"${alias === selecionado ? ' selected' : ''}>${e(nome)}</option>`).join('')}</optgroup>`
+  ).join('');
+}
+function cardProcessoDataJud(processo) {
+  const movimentos = processo.movimentacoes || [];
+  return `<article class="int-datajud-processo">
+    <header class="int-datajud-proc-head"><div><div class="int-datajud-numero">${e(numeroCnjFormatado(processo.numeroProcesso))}</div><div class="int-datajud-tribunal">${e(processo.tribunal || 'Tribunal selecionado')}</div></div><span class="int-tag">${e(processo.grau || 'Grau não informado')}</span></header>
+    <div class="int-datajud-dados">
+      <div><small>Classe processual</small><b>${e(processo.classe || 'Não informada')}</b></div>
+      <div><small>Data de ajuizamento</small><b>${e(dataJudDataBR(processo.dataAjuizamento))}</b></div>
+      <div><small>Órgão julgador</small><b>${e(processo.orgaoJulgador || 'Não informado')}</b></div>
+      <div class="int-datajud-assuntos"><small>Assuntos</small><b>${processo.assuntos?.length ? processo.assuntos.map(a => e(a.nome)).join(' · ') : 'Não informados'}</b></div>
+    </div>
+    <section class="int-datajud-movs"><h3>Últimas movimentações disponíveis</h3>${movimentos.length
+      ? `<ol>${movimentos.map(m => `<li><time>${e(dataHoraBR(m.dataHora))}</time><span>${e(m.nome)}</span></li>`).join('')}</ol>`
+      : '<div class="int-vazio">O DataJud não retornou movimentações para este registro.</div>'}</section>
+  </article>`;
+}
+VIEWS.datajud = () => {
+  const state = S.datajud;
+  const resultados = state.resultado
+    ? state.resultado.processos.length
+      ? `<div class="int-datajud-resultados"><div class="int-datajud-result-head"><b>${state.resultado.total > state.resultado.processos.length ? `Exibindo ${state.resultado.processos.length} de ${state.resultado.total} registros` : `${state.resultado.processos.length} registro(s) encontrado(s)`}</b><span>Consulta em ${e(dataHoraBR(state.resultado.consultadoEm))}</span></div>${state.resultado.processos.map(cardProcessoDataJud).join('')}${state.resultado.auditoriaPendente ? '<div class="int-card int-datajud-aviso">A consulta foi registrada, mas o SICAD não conseguiu atualizar o status final na auditoria.</div>' : ''}</div>`
+      : `<div class="int-card int-vazio">Nenhum processo encontrado para este número no tribunal selecionado.<div class="int-datajud-consultado">Consulta registrada em ${e(dataHoraBR(state.resultado.consultadoEm))}.</div></div>`
+    : '';
+  return cabecalho('Consulta DataJud', 'Metadados processuais públicos disponibilizados pelo CNJ') +
+    `<div class="int-card">
+      <form class="int-datajud-form" onsubmit="event.preventDefault();INT.consultarDataJud()">
+        ${campo('Número CNJ *', `<input id="datajudNumero" inputmode="numeric" autocomplete="off" placeholder="0000000-00.0000.0.00.0000" maxlength="25" value="${e(state.numeroProcesso)}" ${state.carregando ? 'disabled' : ''}>`)}
+        ${campo('Tribunal *', `<select id="datajudTribunal" ${state.carregando ? 'disabled' : ''}>${dataJudTribunaisOptions(state.tribunal)}</select>`)}
+        <button class="btn btn-primary int-datajud-submit" type="submit" ${state.carregando ? 'disabled' : ''}>${state.carregando ? 'Consultando...' : 'Consultar processo'}</button>
+      </form>
+      <div class="int-datajud-nota">O CNJ disponibiliza metadados de processos públicos; processos em segredo de justiça e dados de partes são protegidos. A pesquisa é registrada na auditoria do SICAD.</div>
+      ${state.erro ? `<div class="int-card int-datajud-erro" role="alert">${e(state.erro)}</div>` : ''}
+    </div>
+    ${resultados}
+    <div class="int-datajud-portal">A API Pública do DataJud não fornece um link direto para a consulta do processo no portal do tribunal. Por isso, nenhum endereço de processo é presumido ou inventado.</div>`;
+};
+
+async function consultarDataJud() {
+  const inputNumero = val('datajudNumero');
+  const numeroProcesso = numeroCnjValido(inputNumero);
+  const tribunal = val('datajudTribunal');
+  S.datajud.numeroProcesso = inputNumero;
+  S.datajud.tribunal = tribunal;
+  S.datajud.erro = null;
+  S.datajud.resultado = null;
+  if (!numeroProcesso) {
+    S.datajud.erro = 'Número CNJ inválido. Confira os 20 dígitos e o dígito verificador.';
+    render();
+    return;
+  }
+  if (!DATAJUD_TRIBUNAIS.some(([, tribunais]) => tribunais.some(([alias]) => alias === tribunal))) {
+    S.datajud.erro = 'Selecione o tribunal do processo.';
+    render();
+    return;
+  }
+
+  S.datajud.carregando = true;
+  render();
+  try {
+    const { data, error } = await supabase.functions.invoke('consultar-datajud', {
+      body: { numeroProcesso, tribunal }
+    });
+    if (error) {
+      let mensagem = error.message || 'Falha ao consultar o DataJud.';
+      if (error.context && typeof error.context.clone === 'function') {
+        try {
+          const detalhe = await error.context.clone().json();
+          if (detalhe && detalhe.message) mensagem = detalhe.message;
+        } catch (_) {}
+      }
+      throw new Error(mensagem);
+    }
+    S.datajud.resultado = data;
+  } catch (error) {
+    S.datajud.erro = error.message || 'Não foi possível consultar o DataJud. Tente novamente.';
+  } finally {
+    S.datajud.carregando = false;
+    if (S.view === 'datajud') render();
+  }
+}
 
 VIEWS.painel = () => {
   const ativos = S.dossies.filter(d => !['concluido', 'arquivado'].includes(d.situacao));
@@ -2824,6 +2980,7 @@ async function abrir() {
 let _filtroTimer = null;
 Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
+  consultarDataJud,
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
   novoInforme, salvarInforme, apagarInforme, abrirInformeDetalhe, gerarRelatorioForagido, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
