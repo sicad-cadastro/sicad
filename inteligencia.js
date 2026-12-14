@@ -574,6 +574,7 @@ function viewFichaForagido(id) {
   const veiculos = [...new Map(infos.flatMap(i => (Array.isArray(i.veiculos) ? i.veiculos : [])).map(v => [typeof v === 'string' ? v : JSON.stringify(v), v])).values()];
   return cabecalho(a.nome, 'Ficha individual · fonte cadastral compartilhada com o módulo Foragidos',
       `<button class="btn btn-outline btn-sm" onclick="INT.fecharFichaForagido()">Voltar</button>` +
+      (pode('gerar_relatorio') ? `<button class="btn btn-outline btn-sm" title="Inclui cadastro, histórico, avaliações, locais, veículos e anexos" onclick="INT.gerarRelatorioForagido('${e(id)}')">${ICON('pdf',{size:15})} Gerar relatório detalhado (PDF)</button>` : '') +
       (pode('cadastrar') ? `<button class="btn btn-primary btn-sm" onclick="INT.novoInforme('${e(id)}')">Novo informe / atividade</button>` : '')) +
     `<div class="int-foragido-ficha">
       <aside class="int-foragido-perfil">
@@ -619,6 +620,381 @@ function viewFichaForagido(id) {
         </div>
       </section>
     </div>`;
+}
+
+function coordsInformeRelatorio(i) {
+  if (i.lat != null && i.lng != null && Number.isFinite(+i.lat) && Number.isFinite(+i.lng)) return { lat: +i.lat, lng: +i.lng };
+  if (i.gmaps_link) {
+    const link = String(i.gmaps_link);
+    let m = link.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+      link.match(/[?&](?:q|query|ll|destination|center|daddr)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/) ||
+      link.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (!m) {
+      try {
+        const decoded = decodeURIComponent(link);
+        m = decoded.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+          decoded.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+      } catch (_) {}
+    }
+    if (m && Number.isFinite(+m[1]) && Number.isFinite(+m[2])) return { lat: +m[1], lng: +m[2] };
+    if (typeof c3ParseGmaps === 'function') {
+      try {
+        const parsed = c3ParseGmaps(link);
+        if (parsed && Number.isFinite(+parsed.lat) && Number.isFinite(+parsed.lng)) return { lat: +parsed.lat, lng: +parsed.lng };
+      } catch (_) {}
+    }
+  }
+  return null;
+}
+
+async function imagemPdfForagido(src) {
+  if (!src || typeof fotoDataURL !== 'function') return null;
+  const data = await fotoDataURL(src);
+  if (!data) return null;
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error('A imagem não pôde ser decodificada.'));
+    img.src = data;
+    if (img.complete && img.naturalWidth) resolve();
+  });
+  const limite = 1400;
+  const escala = Math.min(1, limite / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * escala));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * escala));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return { data: canvas.toDataURL('image/jpeg', .86), w: canvas.width, h: canvas.height };
+}
+
+async function gerarRelatorioForagido(id) {
+  if (!exige('gerar_relatorio', 'gerar relatórios')) return;
+  const a = S.foragidos.find(x => String(x.id) === String(id));
+  if (!a) return toast('Foragido não encontrado.', 'error');
+  if (!window.jspdf) return toast('Gerador de PDF indisponível.', 'error');
+
+  const pessoa = pessoaDoForagido(a);
+  const informes = S.informers
+    .filter(i => String(i.alerta_id) === String(id) && i.removido_em == null)
+    .sort((x, y) => (String(x.atividade_data || '') + ' ' + String(x.atividade_hora || ''))
+      .localeCompare(String(y.atividade_data || '') + ' ' + String(y.atividade_hora || '')));
+  const emitidoEm = new Date();
+  const dataRef = `${emitidoEm.getFullYear()}${String(emitidoEm.getMonth() + 1).padStart(2,'0')}${String(emitidoEm.getDate()).padStart(2,'0')}`;
+  const horaRef = `${String(emitidoEm.getHours()).padStart(2,'0')}${String(emitidoEm.getMinutes()).padStart(2,'0')}${String(emitidoEm.getSeconds()).padStart(2,'0')}${String(emitidoEm.getMilliseconds()).padStart(3,'0')}`;
+  const codigo = `RI-FOR-${dataRef}-${horaRef}`;
+  const nome = a.nome || (pessoa && pessoa.nome) || 'Foragido';
+  const mapaPontos = [];
+  const localizacoes = [];
+  const addLocal = (origem, titulo, endereco, link, lat, lng) => {
+    const coords = lat != null && lng != null && Number.isFinite(+lat) && Number.isFinite(+lng) ? { lat: +lat, lng: +lng } : null;
+    const local = { origem, titulo, endereco: endereco || '', link: link || '', coords };
+    localizacoes.push(local);
+    if (coords) mapaPontos.push({ lat: coords.lat, lng: coords.lng, tipo: 'localidade', natureza: 'informado' });
+  };
+  if (a.lat != null && a.lng != null || a.gmaps_link || a.endereco) {
+    const coords = a.lat != null && a.lng != null ? { lat: +a.lat, lng: +a.lng } : coordsInformeRelatorio({ gmaps_link: a.gmaps_link });
+    addLocal('Cadastro do foragido', nome, a.endereco, a.gmaps_link, coords && coords.lat, coords && coords.lng);
+  }
+  informes.forEach(i => {
+    const coords = coordsInformeRelatorio(i);
+    if (i.endereco || i.gmaps_link || coords) addLocal(`Informe · ${dataBR(i.atividade_data)} · ${i.titulo}`, i.titulo, i.endereco, i.gmaps_link, coords && coords.lat, coords && coords.lng);
+  });
+  const pontosGeo = localizacoes.filter(l => l.coords).length;
+
+  showOv('COMPILANDO RELATÓRIO DE INTELIGÊNCIA...');
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const PW = 210, PH = 297, M = 17, CW = PW - M * 2;
+    const C = { navy: [15, 35, 68], blue: [30, 58, 138], cyan: [8, 145, 178], ink: [30, 41, 59], muted: [100, 116, 139], line: [218, 226, 236], pale: [241, 245, 249], red: [185, 28, 28], green: [4, 120, 87], white: [255, 255, 255] };
+    let y = 24;
+    const falhasAnexos = [];
+    const novaPagina = () => { doc.addPage(); y = 25; };
+    const precisa = h => { if (y + h > 276) novaPagina(); };
+    const texto = (value, x, yy, maxW, size, style, color) => {
+      doc.setFont('helvetica', style || 'normal');
+      doc.setFontSize(size || 9.5);
+      doc.setTextColor(...(color || C.ink));
+      const linhas = doc.splitTextToSize(String(value == null || value === '' ? '—' : value), maxW);
+      linhas.forEach(linha => { precisa(5); doc.text(linha, x, y); y += 4.6; });
+      return linhas.length;
+    };
+    const linkPdf = (label, url) => {
+      const seguro = /^https?:\/\//i.test(String(url || ''));
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...(seguro ? C.blue : C.muted));
+      const linhas = doc.splitTextToSize(String(label), CW);
+      linhas.forEach(linha => {
+        precisa(5);
+        doc.text(linha, M, y);
+        if (seguro && typeof doc.link === 'function') doc.link(M, y - 3, CW, 4, { url });
+        y += 4.6;
+      });
+    };
+    const secao = titulo => {
+      precisa(15); y += 2;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+      doc.setTextColor(...C.blue); doc.text(titulo.toUpperCase(), M, y);
+      y += 2; doc.setDrawColor(...C.cyan); doc.setLineWidth(.55); doc.line(M, y, PW - M, y); y += 6;
+      doc.setTextColor(...C.ink);
+    };
+    const campo = (rotulo, valor, obrigatorio) => {
+      const conteudo = valor == null || String(valor).trim() === '' ? 'Não informado' : String(valor);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+      const labelW = 43;
+      const linhas = doc.splitTextToSize(conteudo, CW - labelW);
+      precisa(Math.max(5, linhas.length * 4.4));
+      doc.setTextColor(...C.muted); doc.text(rotulo + (obrigatorio ? ' *' : ''), M, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...C.ink);
+      linhas.forEach((linha, idx) => {
+        if (idx) { precisa(4.5); y += 4.4; }
+        doc.text(linha, M + labelW, y);
+      });
+      y += 5.2;
+    };
+    const paragrafo = (rotulo, conteudo) => {
+      precisa(11);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...C.muted);
+      doc.text(rotulo.toUpperCase(), M, y); y += 4.3;
+      texto(conteudo || 'Não informado.', M, y, CW, 9.2, 'normal', C.ink);
+      y += 2;
+    };
+    const inserirImagem = (im, legenda, maxH) => {
+      if (!im) return;
+      const fonte = im.data || im.url;
+      if (!fonte) throw new Error('Imagem sem dados para inclusão no relatório.');
+      const maxAltura = maxH || 92;
+      const w = Math.min(CW, maxAltura * im.w / im.h);
+      const h = w * im.h / im.w;
+      precisa(h + 10);
+      doc.addImage(fonte, 'JPEG', M + (CW - w) / 2, y, w, h, undefined, 'FAST');
+      y += h + 2;
+      if (legenda) { texto(legenda, M, y, CW, 8, 'italic', C.muted); y += 2; }
+    };
+    const simNao = v => v === 'SIM' ? 'SIM' : v === 'NAO' ? 'NÃO' : 'Não informado';
+    const perig = ({ 1: 'Média', 2: 'Alta', 3: 'Extrema' })[Number(a.periculosidade)] || 'Não informada';
+    const veiculoTexto = v => {
+      if (typeof v === 'string') return v;
+      if (!v || typeof v !== 'object') return '';
+      return [v.placa, v.marca_modelo, v.cor, v.ano, v.descricao].filter(Boolean).join(' · ') || JSON.stringify(v);
+    };
+    const veiculos = [...new Set(informes.flatMap(i => Array.isArray(i.veiculos) ? i.veiculos.map(veiculoTexto) : []).filter(Boolean))];
+    const enderecos = [...new Set(localizacoes.map(l => l.endereco).filter(Boolean))];
+    const manterImagem = async (src, desc) => {
+      try {
+        const im = await imagemPdfForagido(src);
+        if (!im) falhasAnexos.push(desc);
+        return im;
+      } catch (err) {
+        falhasAnexos.push(`${desc}: ${err.message}`);
+        return null;
+      }
+    };
+
+    doc.setProperties({ title: `Relatório de inteligência - ${nome}`, subject: 'Acompanhamento individual de foragido', author: CU.nome || 'SICAD', creator: 'SICAD - Módulo Inteligência' });
+
+    // Capa
+    doc.setFillColor(...C.navy); doc.rect(0, 0, PW, 69, 'F');
+    doc.setFillColor(...C.cyan); doc.rect(0, 69, PW, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...C.white);
+    doc.text('SICAD  /  INTELIGÊNCIA', M, 23);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(191, 219, 254);
+    doc.text('ACESSO RESTRITO · DADOS PESSOAIS E OPERACIONAIS', M, 31);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(19); doc.setTextColor(...C.ink);
+    doc.text('RELATÓRIO INDIVIDUAL', M, 94);
+    doc.setFontSize(12); doc.setTextColor(...C.blue);
+    doc.text('DE INTELIGÊNCIA · FORAGIDOS', M, 103);
+    doc.setDrawColor(...C.line); doc.line(M, 112, PW - M, 112);
+    doc.setFontSize(9); doc.setTextColor(...C.muted); doc.text('ALVO DO RELATÓRIO', M, 126);
+    let tamanhoNome = 22;
+    let linhasNome;
+    do {
+      doc.setFontSize(tamanhoNome);
+      linhasNome = doc.splitTextToSize(nome, CW);
+      if (linhasNome.length <= 4 || tamanhoNome <= 14) break;
+      tamanhoNome -= 2;
+    } while (true);
+    doc.setTextColor(...C.navy);
+    doc.text(linhasNome, M, 139);
+    y = 145 + Math.max(0, linhasNome.length - 1) * tamanhoNome * .42;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...C.ink);
+    doc.text(`Processo: ${a.processo || 'Não informado'}`, M, y + 7);
+    doc.text(`Situação: ${a.status === 'preso' ? 'Preso' : 'Foragido'}  ·  Periculosidade cadastrada: ${perig}`, M, y + 14);
+    doc.setFillColor(...C.pale); doc.roundedRect(M, y + 25, CW, 35, 3, 3, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...C.blue);
+    doc.text('REFERÊNCIA E EMISSÃO', M + 7, y + 34);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...C.ink);
+    doc.text(`Nº ${codigo}`, M + 7, y + 42);
+    doc.text(`Emitido em ${emitidoEm.toLocaleString('pt-BR')} · por ${CU.nome || 'Usuário autenticado'}`, M + 7, y + 49);
+    doc.setFontSize(8); doc.setTextColor(...C.muted);
+    doc.splitTextToSize('Compilação dos dados cadastrais e dos informes registrados na ficha individual do SICAD, na data de emissão. O documento reproduz os registros disponíveis e não acrescenta inferências aos fatos cadastrados.', CW)
+      .forEach((linha, idx) => doc.text(linha, M, PH - 24 + idx * 4.2));
+
+    // Cadastro e síntese factual
+    doc.addPage(); y = 25;
+    secao('1. Identificação e dados cadastrais');
+    const fotoCadastro = fotoDoForagido(a);
+    const fotoAlvo = fotoCadastro ? await manterImagem(fotoCadastro, 'Fotografia do cadastro') : null;
+    if (fotoAlvo) inserirImagem(fotoAlvo, 'Fotografia vinculada ao cadastro do SICAD.', 76);
+    else if (!fotoCadastro) paragrafo('Fotografia do cadastro', 'Não há fotografia cadastrada para este registro.');
+    campo('Nome completo', nome);
+    campo('Apelido / vulgo', pessoa && pessoa.apelido);
+    campo('CPF', a.cpf || pessoa && pessoa.cpf);
+    campo('RG', pessoa && pessoa.rg);
+    campo('Data de nascimento', pessoa && pessoa.nascimento ? dataBR(pessoa.nascimento) : null);
+    campo('Nome da mãe', pessoa && pessoa.mae);
+    campo('Telefone', pessoa && pessoa.telefone);
+    campo('Endereço cadastrado', a.endereco || pessoa && [pessoa.endereco, pessoa.quadra && `Qd ${pessoa.quadra}`, pessoa.bairro].filter(Boolean).join(', '));
+    campo('Número do processo', a.processo);
+    campo('Situação no cadastro', a.status === 'preso' ? `Preso${a.preso_em ? ` em ${dataHoraBR(a.preso_em)}` : ''}` : 'Foragido');
+    campo('Periculosidade cadastrada', perig);
+    campo('Cadastro criado em', dataHoraBR(a.criado_em));
+    if (a.obs) paragrafo('Observações do cadastro', a.obs);
+    if (pessoa && pessoa.observacoes) paragrafo('Observações da pessoa cadastrada', pessoa.observacoes);
+
+    secao('2. Síntese quantitativa do histórico');
+    campo('Informes ativos', String(informes.length));
+    campo('Período coberto', informes.length ? `${dataBR(informes[0].atividade_data)} a ${dataBR(informes[informes.length - 1].atividade_data)}` : 'Sem informes registrados');
+    campo('Endereços distintos informados', String(enderecos.length));
+    campo('Pontos com coordenadas', String(pontosGeo));
+    campo('Veículos distintos informados', String(veiculos.length));
+    campo('Fotografias anexadas', String(informes.reduce((n, i) => n + (Array.isArray(i.anexos) ? i.anexos.filter(an => /^image\//.test(an.mime || '')).length : 0), 0)));
+    campo('Documentos anexados', String(informes.reduce((n, i) => n + (Array.isArray(i.anexos) ? i.anexos.filter(an => !/^image\//.test(an.mime || '')).length : 0), 0)));
+    campo('Visual do alvo · SIM', String(informes.filter(i => i.visual_alvo === 'SIM').length));
+    campo('Endereço pertence ao alvo · SIM', String(informes.filter(i => i.endereco_pertence_alvo === 'SIM').length));
+    campo('Continuar acompanhamento · SIM', String(informes.filter(i => i.continuar_vigilancia === 'SIM').length));
+    paragrafo('Escopo', 'Contagens calculadas exclusivamente a partir dos informes ativos vinculados a esta ficha. Respostas SIM/NÃO refletem a avaliação registrada pelo agente responsável em cada informe; não representam verificação independente.');
+
+    // Mapa e pontos
+    if (localizacoes.length) {
+      secao('3. Localizações registradas');
+      if (pontosGeo) {
+        try {
+          const mapa = await imagemMapa(mapaPontos);
+          if (mapa) inserirImagem(mapa, 'Mapa de referência. Os marcadores numerados correspondem à ordem dos pontos georreferenciados listados abaixo.', 96);
+          else paragrafo('Mapa', 'Não foi possível incorporar a imagem do mapa; as coordenadas informadas seguem listadas abaixo.');
+        } catch (err) {
+          falhasAnexos.push(`Mapa: ${err.message}`);
+          paragrafo('Mapa', 'Não foi possível incorporar a imagem do mapa; as coordenadas informadas seguem listadas abaixo.');
+        }
+      }
+      let nLocal = 0;
+      localizacoes.forEach(l => {
+        if (l.coords) { nLocal++; campo(`Ponto ${nLocal} · ${l.origem}`, `${l.endereco || l.titulo} · ${l.coords.lat.toFixed(6)}, ${l.coords.lng.toFixed(6)}`); }
+        else campo(l.origem, l.endereco || l.titulo);
+        const linkMapa = l.link || (l.coords ? `https://www.google.com/maps?q=${l.coords.lat},${l.coords.lng}` : '');
+        if (linkMapa) linkPdf(`Abrir ponto no mapa: ${linkMapa}`, linkMapa);
+      });
+    }
+
+    // Veículos relacionados
+    secao('4. Veículos relacionados');
+    if (veiculos.length) veiculos.forEach((v, idx) => campo(`Veículo ${idx + 1}`, v));
+    else paragrafo('Registros', 'Nenhum veículo relacionado nos informes ativos.');
+
+    // Histórico em ordem cronológica
+    secao('5. Linha do tempo detalhada dos informes');
+    if (!informes.length) paragrafo('Histórico', 'Nenhum informe ativo registrado para esta ficha.');
+    for (let idx = 0; idx < informes.length; idx++) {
+      const i = informes[idx];
+      precisa(32);
+      doc.setFillColor(...C.pale); doc.roundedRect(M, y - 3, CW, 13, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...C.blue);
+      doc.text(`INFORME ${String(idx + 1).padStart(2, '0')}  ·  ${dataBR(i.atividade_data)}  ·  ${String(i.atividade_hora || '').slice(0,5)}`, M + 4, y + 2);
+      y += 14;
+      campo('Título', i.titulo);
+      campo('Agente responsável', i.responsavel_nome);
+      campo('Lançado no sistema em', dataHoraBR(i.criado_em));
+      if (i.atualizado_em) campo('Última atualização', dataHoraBR(i.atualizado_em));
+      paragrafo('Descrição detalhada da atividade', i.descricao);
+      campo('Endereço relacionado', i.endereco);
+      campo('Pontos de referência', i.pontos_referencia);
+      const coords = coordsInformeRelatorio(i);
+      if (coords) campo('Coordenadas', `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`);
+      const linkMapaInforme = i.gmaps_link || (coords ? `https://www.google.com/maps?q=${coords.lat},${coords.lng}` : '');
+      if (linkMapaInforme) linkPdf(`Abrir localização do informe: ${linkMapaInforme}`, linkMapaInforme);
+      if (Array.isArray(i.veiculos) && i.veiculos.length) i.veiculos.forEach((v, vi) => campo(`Veículo relacionado ${vi + 1}`, veiculoTexto(v)));
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...C.muted);
+      precisa(10); doc.text('AVALIAÇÃO DO INFORME', M, y); y += 5;
+      const avaliacao = [
+        ['Visual do alvo?', simNao(i.visual_alvo)],
+        ['Endereço pertence ao alvo?', simNao(i.endereco_pertence_alvo)],
+        ['Continuar vigilância/acompanhamento?', simNao(i.continuar_vigilancia)]
+      ];
+      avaliacao.forEach(([rotulo, valor]) => {
+        const afirmativo = valor === 'SIM';
+        doc.setFillColor(...(afirmativo ? [236, 253, 245] : C.pale));
+        doc.roundedRect(M, y - 3.2, CW, 8, 1.5, 1.5, 'F');
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...C.ink);
+        doc.text(rotulo, M + 3, y + 1.5);
+        doc.setFont('helvetica', 'bold'); doc.setTextColor(...(afirmativo ? C.green : C.muted));
+        doc.text(valor, PW - M - 3, y + 1.5, { align: 'right' });
+        y += 9;
+      });
+      paragrafo('Observações da avaliação', i.observacoes_avaliacao);
+      const anexos = Array.isArray(i.anexos) ? i.anexos : [];
+      if (anexos.length) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...C.muted);
+        precisa(9); doc.text(`FOTOGRAFIAS E ANEXOS (${anexos.length})`, M, y); y += 5;
+        for (const anexo of anexos) {
+          const legenda = anexo.legenda || anexo.nome_arquivo || 'Anexo sem legenda';
+          if (/^image\//.test(anexo.mime || '')) {
+            let imagem = null;
+            let objectUrl = null;
+            try {
+              const { data, error } = await supabase.storage.from('int-foragidos').download(anexo.storage_path);
+              if (error) throw new Error(error.message);
+              objectUrl = URL.createObjectURL(data);
+              imagem = await imagemPdfForagido(objectUrl);
+              if (!imagem) throw new Error('Imagem vazia ou indisponível.');
+            } catch (err) {
+              falhasAnexos.push(`${legenda}: ${err && err.message ? err.message : 'Falha ao carregar o arquivo do armazenamento.'}`);
+            } finally {
+              if (objectUrl) URL.revokeObjectURL(objectUrl);
+            }
+            if (imagem) inserirImagem(imagem, `Fotografia · ${legenda} · ${anexo.nome_arquivo || ''}`, 85);
+            else paragrafo(`Fotografia não incorporada · ${legenda}`, anexo.nome_arquivo || 'Arquivo indisponível.');
+          } else {
+            campo('Documento anexado', `${legenda} · ${anexo.nome_arquivo || 'arquivo sem nome'} · PDF não incorporado; consulte o anexo no sistema.`);
+          }
+        }
+      } else {
+        paragrafo('Anexos', 'Nenhuma fotografia ou documento anexado a este informe.');
+      }
+      y += 4;
+    }
+
+    // Fontes, limitações e conferência
+    secao('6. Fonte dos dados e observações');
+    paragrafo('Fonte', 'Cadastro SICAD vinculado a esta ficha e informes ativos registrados no módulo Inteligência. As informações de cada informe permanecem atribuídas ao agente responsável e ao horário de lançamento gravados no sistema.');
+    paragrafo('Limitação', 'Este relatório é uma compilação dos registros existentes no momento da emissão. A ausência de dado significa apenas que não consta neste cadastro; não confirma nem afasta o fato. Coordenadas e endereços reproduzem os valores informados nos registros e devem ser conferidos antes de qualquer uso operacional.');
+    campo('Emitido por', CU.nome || 'Usuário autenticado');
+    campo('Data e hora de emissão', emitidoEm.toLocaleString('pt-BR'));
+    campo('Referência', codigo);
+    if (falhasAnexos.length) {
+      secao('Anexos não incorporados');
+      falhasAnexos.forEach((f, idx) => campo(`Item ${idx + 1}`, f));
+    }
+
+    const total = doc.getNumberOfPages();
+    for (let pagina = 2; pagina <= total; pagina++) {
+      doc.setPage(pagina);
+      doc.setDrawColor(...C.line); doc.setLineWidth(.25); doc.line(M, 15, PW - M, 15);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...C.blue);
+      doc.text('SICAD · INTELIGÊNCIA · USO RESTRITO', M, 11);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+      doc.text(`${codigo} · ${nome.slice(0, 48)}`, M, 286);
+      doc.text(`Página ${pagina} de ${total}`, PW - M, 286, { align: 'right' });
+    }
+    const arquivoNome = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '').toUpperCase();
+    doc.save(`${codigo}_${arquivoNome || 'FORAGIDO'}.pdf`);
+    aud('exportar_relatorio', 'sicad_alertas', id, { tipo: 'foragido_individual', codigo, informes: informes.length, paginas: total, anexos_nao_incorporados: falhasAnexos.length });
+    toast(falhasAnexos.length
+      ? `Relatório PDF gerado. ${falhasAnexos.length} item(ns) não puderam ser incorporados; confira a seção final do PDF.`
+      : 'Relatório de inteligência em PDF gerado.', falhasAnexos.length ? 'warn' : 'success');
+  } catch (err) {
+    toast('Erro ao gerar relatório: ' + err.message, 'error');
+  } finally { hideOv(); }
 }
 
 let _intForNovoTipo = '';
@@ -2450,7 +2826,7 @@ Object.assign(INT_API(), {
   abrir, ir: v => { S.view = v; fechar(); render(); document.querySelector('#shell .content')?.scrollTo?.(0, 0); },
   buscarForagidos: buscarForagidosView, fichaForagido: abrirFichaForagido, fecharFichaForagido,
   novoForagido, tipoNovoForagido, buscarPessoaForagido, selecionarPessoaForagido, salvarNovoForagido,
-  novoInforme, salvarInforme, apagarInforme, abrirInformeDetalhe, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
+  novoInforme, salvarInforme, apagarInforme, abrirInformeDetalhe, gerarRelatorioForagido, baixarAnexoForagido, previewAnexos, removerAnexoPreview, atualizarLegendaAnexo,
   fechar, ficha, formEnt, salvarEnt, importarSicad, buscaSicad, usarSicad, addAoDossie, arquivar,
   formVinculo, salvarVinculo, formDossie, salvarDossie, abrirDossie, incluirExistente, confirmarInclusao, salvarAndamento,
   abaDossie: a => { S.abaDossie = a; render(); }, redeDoDossie: id => { S.filtros.rede = Object.assign(S.filtros.rede || {}, { dos: [id], sit: ['documentado', 'informado', 'hipotese'], foco: null }); S.view = 'vinculos'; render(); },
