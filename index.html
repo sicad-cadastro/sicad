@@ -207,10 +207,11 @@ html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var
 .login-logobox{text-align:center;margin-bottom:var(--sp-8)}
 .login-logo{
   font-family:var(--font-sans);font-weight:800;font-size:38px;letter-spacing:-0.03em;
-  color:var(--brand-navy);line-height:1;display:inline-flex;align-items:center;gap:12px;
+  color:var(--brand-navy);line-height:1;display:flex;flex-direction:column;align-items:center;gap:8px;
 }
-.login-logo::before{content:"";display:inline-block;width:10px;height:38px;background:var(--brand-navy);border-radius:3px}
-.login-sub{font-family:var(--font-mono);font-size:11px;letter-spacing:0.12em;color:var(--neutral-500);margin-top:var(--sp-3);text-transform:uppercase;font-weight:500}
+.login-logo .login-owl{display:inline-flex}
+.login-logo .login-owl img{display:block;width:128px;height:128px;object-fit:cover;border:1px solid rgba(8,145,178,.3);border-radius:18px;box-shadow:0 10px 24px rgba(8,145,178,.18)}
+.login-sub{font-family:var(--font-mono);font-size:11px;letter-spacing:0.16em;color:var(--neutral-500);margin-top:var(--sp-2);text-transform:uppercase;font-weight:600}
 .login-card{background:var(--neutral-0);border:1px solid var(--neutral-200);border-radius:var(--radius-lg);padding:var(--sp-8) var(--sp-6);box-shadow:var(--shadow-lg)}
 .login-err{background:var(--danger-soft);border:1px solid rgba(220,38,38,.25);border-radius:var(--radius);padding:var(--sp-3) var(--sp-4);font-size:var(--text-sm);color:var(--danger);margin-bottom:var(--sp-4);display:none;font-weight:500}
 .mode-lbl{text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:16px;letter-spacing:1px}
@@ -764,7 +765,7 @@ html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var
   .login-box{max-width:100%}
   .login-card{padding:var(--sp-6) var(--sp-5);border-radius:14px}
   .login-logo{font-size:32px}
-  .login-logo::before{width:8px;height:32px}
+  .login-logo .login-owl img{width:112px;height:112px;border-radius:16px}
   .login-sub{font-size:10px;letter-spacing:0.08em}
   .login-logobox{margin-bottom:var(--sp-6)}
 }
@@ -1148,8 +1149,11 @@ body.no-didatico .field-hint{display:none}
 <div id="loginWrap" style="display:flex">
   <div class="login-box">
     <div class="login-logobox">
-      <div class="login-logo">SICAD</div>
-      <div class="login-sub">SISTEMA DE CADASTRO</div>
+      <div class="login-logo">
+        <span class="login-owl"><img src="./assets/brand/sicad-corujaseguranca.png" alt="Coruja de segurança do SICAD"></span>
+        <span>SICAD</span>
+      </div>
+      <div class="login-sub">ALI 36º</div>
     </div>
     <div class="login-card">
       <div class="login-err" id="loginErr"></div>
