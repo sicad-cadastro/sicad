@@ -58,7 +58,9 @@ const DATAJUD_TRIBUNAIS = [
 const PERMS = [
   ['criar_dossie', 'Criar dossiês'], ['cadastrar', 'Cadastrar informações'], ['editar', 'Editar informações'],
   ['anexar', 'Anexar documentos'], ['gerar_relatorio', 'Gerar relatórios'], ['revisar_relatorio', 'Revisar relatórios'],
-  ['aprovar_relatorio', 'Aprovar relatórios'], ['ver_sigilosos', 'Ver documentos sigilosos'], ['administrar', 'Administrar usuários do módulo']
+  ['aprovar_relatorio', 'Aprovar relatórios'], ['ver_sigilosos', 'Ver documentos sigilosos'], ['administrar', 'Administrar usuários do módulo'],
+  ['informes_ver', 'Informes: acessar Gestão (base)'], ['informes_analisar', 'Informes: analisar e classificar'],
+  ['informes_relatorio', 'Informes: elaborar relatórios'], ['informes_exportar', 'Informes: exportar PDF']
 ];
 const SECOES = [
   ['capa', 'Capa e classificação de acesso'], ['identificacao', 'Identificação do dossiê'], ['objetivo', 'Objetivo da análise'],
@@ -70,6 +72,7 @@ const SECOES = [
 const MENU = [
   ['painel', 'Painel', 'dashboard'], ['central', 'Banco central', 'consultar'],
   ['foragidos', 'Foragidos', 'foragidos'], ['datajud', 'Consulta DataJud', 'consultar'],
+  ['informes', 'Gestão de informes', 'enviar', 'informes_ver'], ['informesMapa', 'Mapa de informes', 'pin', 'informes_ver'],
   ['pessoa', 'Pessoas', 'usuarios'], ['veiculo', 'Veículos', 'carro'], ['telefone', 'Telefones / IDs', 'live'],
   ['ocorrencia', 'Ocorrências', 'alerta'], ['localidade', 'Localidades', 'pin'], ['organizacao', 'Organizações', 'shield'],
   ['vinculos', 'Análise de vínculos', 'web'], ['organograma', 'Organograma', 'usuarios'], ['mapa', 'Mapa', 'mapa'], ['dossies', 'Dossiês', 'pdf'],
@@ -457,7 +460,7 @@ function render() {
   if (!root.querySelector('.int-wrap')) {
     root.innerHTML = `<div class="int-wrap"><aside class="int-nav" id="intNav"></aside><main class="int-main" id="intMain"></main></div>`;
   }
-  const grupos = [['Visão geral', ['painel', 'central']], ['Operações', ['foragidos', 'datajud']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
+  const grupos = [['Visão geral', ['painel', 'central']], ['Operações', ['foragidos', 'datajud']], ['Informes', ['informes', 'informesMapa']], ['Cadastros', ['pessoa', 'veiculo', 'telefone', 'ocorrencia', 'localidade', 'organizacao']],
                   ['Análise', ['vinculos', 'organograma', 'mapa', 'dossies', 'documentos', 'relatorios']], ['Controle', ['acessos', 'auditoria']]];
   document.getElementById('intNav').innerHTML = grupos.map(([g, ids]) => {
     const itens = ids.map(id => MENU.find(m => m[0] === id)).filter(m => !m[3] || pode(m[3]));
@@ -2896,8 +2899,26 @@ async function gerarPDF(id) {
   } catch (err) { toast('Erro ao gerar PDF: ' + err.message, 'error'); } finally { hideOv(); }
 }
 
+// ── Informes (Gestão + Mapa): arquivo separado, só baixa quando abre ─────
+// Regras de acesso de verdade: migration_v24_modulo_informes.sql (inf_pode).
+let _infgCarregando = null;
+function carregarGestaoInformes(sub) {
+  const root = document.getElementById('igRoot'); if (!root) return;
+  if (window.INFG) return window.INFG.abrir(sub, root);
+  if (!_infgCarregando) _infgCarregando = new Promise((ok, falha) => {
+    const sc = document.createElement('script'); sc.src = 'informes-gestao.js?v=20261230a';
+    sc.onload = ok; sc.onerror = () => { _infgCarregando = null; falha(new Error('Falha ao carregar a Gestão de Informes. Verifique a internet.')); };
+    document.head.appendChild(sc);
+  });
+  _infgCarregando.then(() => window.INFG.abrir(sub, document.getElementById('igRoot') || root)).catch(err => { root.innerHTML = '<div class="int-vazio">' + e(err.message) + '</div>'; });
+}
+VIEWS.informes = () => '<div id="igRoot"><div class="int-vazio">Carregando Gestão de informes...</div></div>';
+VIEWS.informesMapa = () => '<div id="igRoot"><div class="int-vazio">Carregando mapa de informes...</div></div>';
+AFTER.informes = () => carregarGestaoInformes('lista');
+AFTER.informesMapa = () => carregarGestaoInformes('mapa');
+
 // ── Acessos (permissões) ────────────────────────────────────────────────
-VIEWS.acessos = () => cabecalho('Acessos ao módulo', 'Usuários com perfil INTELIGÊNCIA. Todos visualizam; marque o que cada um pode fazer. O perfil é concedido/retirado na tela Usuários do SICAD.') + '<div id="intAcessos" class="int-vazio">Carregando...</div>';
+VIEWS.acessos = () => cabecalho('Acessos ao módulo', 'Usuários com perfil INTELIGÊNCIA. Todos visualizam o módulo; marque o que cada um pode fazer. A Gestão de Informes só aparece para quem tiver "Informes: acessar Gestão". O perfil é concedido/retirado na tela Usuários do SICAD.') + '<div id="intAcessos" class="int-vazio">Carregando...</div>';
 AFTER.acessos = async () => {
   try {
     const [us, acc] = await Promise.all([req('GET', 'sicad_perfis?select=id,nome,matricula,role,ativo&role=eq.inteligencia&order=nome'), req('GET', 'int_acessos?select=*')]);

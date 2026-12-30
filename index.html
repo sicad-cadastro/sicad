@@ -1214,6 +1214,7 @@ body.no-didatico .field-hint{display:none}
     <button class="tnav-btn" onclick="go('face')" data-p="face"><span data-icon="face"></span>Face</button>
     <button class="tnav-btn" onclick="go('tatuagens')" data-p="tatuagens"><span data-icon="tatuagens"></span>Tatuagens</button>
     <button class="tnav-btn" onclick="go('pesquisa')" data-p="pesquisa"><span data-icon="pesquisa"></span>Pesquisa</button>
+    <button class="tnav-btn" onclick="go('informes')" data-p="informes"><span data-icon="enviar"></span>Informes</button>
     <button class="tnav-btn" onclick="go('inteligencia')" data-p="inteligencia"><span data-icon="shield"></span>Inteligência</button>
     <button class="tnav-btn" onclick="go('usuarios')" data-p="usuarios" id="tnUsuarios"><span data-icon="usuarios"></span>Usuários</button>
   </div>
@@ -2087,6 +2088,8 @@ body.no-didatico .field-hint{display:none}
 
     <!-- ═══ INTELIGÊNCIA (módulo carregado sob demanda: inteligencia.js) ═══ -->
     <div class="page" id="page-inteligencia"><div id="intRoot"></div></div>
+    <!-- INFORMES: registro por qualquer usuário ativo (informes.js, carregado sob demanda) -->
+    <div class="page" id="page-informes"><div id="infRoot"></div></div>
 
   </div><!-- /content -->
 
@@ -2491,7 +2494,7 @@ function abrirMenuMais(){
   sheet.id = 'menuMaisSheet';
   sheet.className = 'more-sheet-backdrop';
   sheet.onclick = (e)=>{ if(e.target===sheet) sheet.remove(); };
-  const itensMais = [['capaozinho3','chacara','Capãozinho 3'],['foragidos','foragidos','Foragidos'],['face','face','Face'],['tatuagens','tatuagens','Tatuagens'],['pesquisa','pesquisa','Pesquisa'],['inteligencia','shield','Inteligência'],['usuarios','usuarios','Usuários']]
+  const itensMais = [['capaozinho3','chacara','Capãozinho 3'],['foragidos','foragidos','Foragidos'],['face','face','Face'],['tatuagens','tatuagens','Tatuagens'],['pesquisa','pesquisa','Pesquisa'],['informes','enviar','Informes'],['inteligencia','shield','Inteligência'],['usuarios','usuarios','Usuários']]
     .filter(([r]) => rotaPermitida(r))
     .map(([r,ic,l]) => `<button class="more-btn" onclick="abrirMenuMais();go('${r}')"><span data-icon="${ic}" data-size="22"></span><span>${l}</span></button>`).join('');
   sheet.innerHTML = `
@@ -2931,6 +2934,7 @@ function _aplicarTooltips(){
     'tnav-btn[data-p="face"]': 'Reconhecimento facial (IA local)',
     'tnav-btn[data-p="tatuagens"]': 'Busca por tags de tatuagem',
     'tnav-btn[data-p="pesquisa"]': 'Links úteis (BNMP, NEXUS...)',
+    'tnav-btn[data-p="informes"]': 'Enviar informe à Inteligência',
     'tnav-btn[data-p="usuarios"]': 'Gerenciar equipe (admin)'
   };
   Object.entries(map).forEach(([sel, tip]) => {
@@ -3114,7 +3118,7 @@ async function aplicarPerfilLogado(user){
 // GTOP = acesso total (exclusão só se o admin liberar) · RP = somente consulta em 4 abas.
 // A regra de verdade está no banco (migration_v5_perfis_gtop_rp.sql); aqui só espelhamos na tela.
 const PERFIL_LABEL = { admin:'ADMIN', inteligencia:'INTELIGÊNCIA', gtop:'GTOP', rp:'RP', supervisor:'SUPERVISOR', operator:'OPERADOR', auditor:'AUDITOR' };
-const RP_ROTAS = ['consultar','cadastrar','mapa','capaozinho3','face','foragidos'];
+const RP_ROTAS = ['consultar','cadastrar','mapa','capaozinho3','face','foragidos','informes'];
 // Marcar foragido como PRESO: quem cadastra + RP (migration v9)
 function podeMarcarPreso(){ return podeCadastrarSICAD() || isRP(); }
 // Cadastro NOVO de pessoa: quem cadastra + RP (migration v13). RP não edita.
@@ -3267,7 +3271,7 @@ supabase.auth.onAuthStateChange((event, session) => {
 
 // ── NAV ──
 // ─── Rotas do SICAD: telas válidas ───
-const SICAD_ROTAS = ['dashboard','cadastrar','consultar','capaozinho3','usuarios','mapa','foragidos','face','tatuagens','pesquisa','inteligencia'];
+const SICAD_ROTAS = ['dashboard','cadastrar','consultar','capaozinho3','usuarios','mapa','foragidos','face','tatuagens','pesquisa','inteligencia','informes'];
 
 function go(n, _fromPop){
   // Fallback: rota desconhecida cai no dashboard
@@ -3308,6 +3312,7 @@ function go(n, _fromPop){
   if(n==='face') loadFaceModels(); // pré-carrega modelos ao abrir a aba
   if(n==='tatuagens') loadTatuagensSearch();
   if(n==='inteligencia') abrirInteligencia();
+  if(n==='informes') abrirInformes();
 }
 
 // Módulo INTELIGÊNCIA: arquivo separado, só baixa quando um perfil autorizado abre a aba
@@ -3318,11 +3323,25 @@ function abrirInteligencia(){
   const root = document.getElementById('intRoot');
   if (root) root.innerHTML = '<div style="padding:40px;text-align:center;color:var(--neutral-500)">Carregando módulo de inteligência...</div>';
   if (!_intCarregando) _intCarregando = new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = 'inteligencia.js?v=20261214b';
+    const s = document.createElement('script'); s.src = 'inteligencia.js?v=20261230a';
     s.onload = ok; s.onerror = () => { _intCarregando = null; falha(new Error('Falha ao carregar o módulo. Verifique a internet.')); };
     document.head.appendChild(s);
   });
   _intCarregando.then(() => window.INT.abrir()).catch(e => { if (root) root.innerHTML = '<div style="padding:40px;text-align:center">'+esc(e.message)+'</div>'; });
+}
+
+// Módulo INFORMES (registro): qualquer usuário ativo. Ler/analisar é só da Inteligência (migration v24).
+let _infCarregando = null;
+function abrirInformes(){
+  if (window.INFORMES && window.INFORMES.abrir) return window.INFORMES.abrir();
+  const root = document.getElementById('infRoot');
+  if (root) root.innerHTML = '<div style="padding:40px;text-align:center;color:var(--neutral-500)">Carregando formulário de informe...</div>';
+  if (!_infCarregando) _infCarregando = new Promise((ok, falha) => {
+    const s = document.createElement('script'); s.src = 'informes.js?v=20261230a';
+    s.onload = ok; s.onerror = () => { _infCarregando = null; falha(new Error('Falha ao carregar o formulário. Verifique a internet.')); };
+    document.head.appendChild(s);
+  });
+  _infCarregando.then(() => window.INFORMES.abrir()).catch(e => { if (root) root.innerHTML = '<div style="padding:40px;text-align:center">'+esc(e.message)+'</div>'; });
 }
 
 // ─── Voltar/Avançar do navegador ↔ URL hash ↔ tela ativa ───
