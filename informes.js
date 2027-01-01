@@ -41,11 +41,22 @@ function css() {
   .inf-sec-t small{font-weight:500;color:var(--neutral-500);font-size:var(--text-xs);margin-left:auto}
   .inf-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 var(--sp-4)}
   .inf-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--sp-4)}
-  @media(max-width:640px){.inf-g3,.inf-g2{grid-template-columns:1fr}}
-  .inf-ind{display:grid;grid-template-columns:1.3fr 1fr 1.4fr 38px;gap:8px;align-items:start;padding:10px;border:1px solid var(--neutral-200);border-radius:var(--radius);background:var(--neutral-50);margin-bottom:8px}
+  @media(max-width:640px){.inf-g2{grid-template-columns:1fr}.inf-g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}}
+  .inf-ind-w{position:relative;padding:10px;border:1px solid var(--neutral-200);border-radius:var(--radius);background:var(--neutral-50);margin-bottom:8px}
+  .inf-ind{display:grid;grid-template-columns:1.3fr 1fr 1.4fr 38px;gap:8px;align-items:start}
   .inf-ind input{width:100%;height:40px;border:1px solid var(--neutral-300);border-radius:var(--radius-sm);padding:0 10px;font:15px var(--font-sans);background:#fff;outline:none}
   .inf-ind input:focus{border-color:var(--brand-navy);box-shadow:0 0 0 3px rgba(30,58,138,.12)}
-  @media(max-width:640px){.inf-ind{grid-template-columns:1fr 38px}.inf-ind input:nth-child(2),.inf-ind input:nth-child(3){grid-column:1}}
+  @media(max-width:640px){.inf-ind{grid-template-columns:1fr 44px}.inf-ind input:nth-child(2),.inf-ind input:nth-child(3){grid-column:1/-1}}
+  .inf-ind-vinc{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--text-xs);color:var(--success);font-weight:600;flex-wrap:wrap}
+  .inf-ind-vinc span{flex:1;min-width:0}
+  .inf-ind-vinc button{border:none;background:none;color:var(--neutral-500);font-size:var(--text-xs);text-decoration:underline;cursor:pointer;padding:4px}
+  .inf-sug{position:absolute;left:10px;right:10px;top:54px;z-index:30;background:#fff;border:1px solid var(--neutral-300);border-radius:var(--radius);box-shadow:0 10px 30px rgba(15,23,42,.18);max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .inf-sug-t{padding:8px 12px 4px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--neutral-500)}
+  .inf-sug-i{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:10px 12px;border:none;border-top:1px solid var(--neutral-100);background:#fff;text-align:left;cursor:pointer;font:inherit;min-height:44px}
+  .inf-sug-i b{font-size:var(--text-sm);color:var(--neutral-900);font-weight:600}
+  .inf-sug-i span{font-size:var(--text-xs);color:var(--neutral-500)}
+  .inf-sug-i:hover,.inf-sug-i.on{background:var(--brand-navy-soft)}
+  .inf-sug-f{padding:8px 12px;font-size:var(--text-xs);color:var(--neutral-400);border-top:1px solid var(--neutral-100)}
   .inf-x{width:38px;height:40px;border:1px solid var(--neutral-300);border-radius:var(--radius-sm);background:#fff;color:var(--neutral-500);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .inf-x:hover{border-color:var(--danger);color:var(--danger)}
   .inf-mapa{height:320px;border:1px solid var(--neutral-300);border-radius:var(--radius);overflow:hidden;background:var(--neutral-100);z-index:0}
@@ -74,7 +85,23 @@ function css() {
   .inf-meus td{padding:8px 4px;border-top:1px solid var(--neutral-100)}
   .inf-meus td:first-child{font-family:var(--font-mono);font-weight:600;color:var(--brand-navy)}
   .inf-req{color:var(--danger)}
-  .inf-cont{font-size:var(--text-xs);color:var(--neutral-400);text-align:right;margin-top:4px}`;
+  .inf-cont{font-size:var(--text-xs);color:var(--neutral-400);text-align:right;margin-top:4px}
+  @media(max-width:640px){
+    .inf-sec{padding:var(--sp-4) 14px;border-radius:var(--radius)}
+    .inf-h1{font-size:var(--text-xl)}
+    .inf-reg{width:100%;justify-content:center}
+    .inf-ind input,.inf-x{height:44px}
+    #page-informes input,#page-informes textarea,#page-informes select{font-size:16px}
+    .inf-x{width:44px}
+    .inf-sug{top:60px;left:6px;right:6px}
+    .inf-mapa{height:260px}
+    .inf-maptools .btn{flex:1 1 calc(50% - 8px);justify-content:center}
+    .inf-fotos{grid-template-columns:repeat(3,1fr);gap:8px}
+    .inf-enviar{flex-direction:column-reverse}
+    .inf-enviar .btn,.inf-enviar .btn-lg{width:100%;min-width:0;justify-content:center;min-height:48px}
+    .inf-prot{font-size:17px;padding:12px 14px}
+    .inf-ok{padding:28px 16px}
+  }`;
   document.head.appendChild(s);
 }
 
@@ -151,7 +178,7 @@ function render() {
     <div class="inf-sec inf-meus" id="infMeus"><div class="inf-sec-t" style="margin-bottom:6px">${ic('clock', 16)} Meus protocolos<small><button class="btn btn-ghost btn-sm" onclick="INFORMES.meus()">Mostrar</button></small></div>
       <div id="infMeusL" style="font-size:var(--text-xs);color:var(--neutral-500)">Só o número e a data de cada envio — o conteúdo fica restrito à Inteligência.</div></div>
   </div>`;
-  if (!st.individuos.length) st.individuos.push({ nome: '', apelido: '', outras_ident: '' });
+  if (!st.individuos.length) st.individuos.push(indVazio());
   renderInds(); renderFotos(); iniciarMapa(); relogio(); ligarArrastar();
 }
 
@@ -162,21 +189,90 @@ function relogio() {
 function contar() { const n = val('infDesc').length; const el = $('infDescCont'); if (el) el.textContent = n.toLocaleString('pt-BR') + ' / 20.000'; }
 
 // ── Indivíduos ──────────────────────────────────────────────────────────
+// Ao digitar nome ou apelido, sugere pessoas já cadastradas no SICAD
+// (só o que o perfil já pode consultar; sem permissão, não sugere nada).
+const indVazio = () => ({ nome: '', apelido: '', outras_ident: '', sicad_pessoa_id: null, sicad_info: '' });
+const sug = { i: -1, campo: '', itens: [], ativo: -1, timer: null, seq: 0, cache: new Map() };
+
 function renderInds() {
   const box = $('infInds'); if (!box) return;
-  box.innerHTML = st.individuos.map((p, i) => `<div class="inf-ind">
-    <input placeholder="Nome" maxlength="200" value="${e(p.nome)}" oninput="INFORMES.setInd(${i},'nome',this.value)" aria-label="Nome do indivíduo ${i + 1}">
-    <input placeholder="Apelido" maxlength="120" value="${e(p.apelido)}" oninput="INFORMES.setInd(${i},'apelido',this.value)" aria-label="Apelido do indivíduo ${i + 1}">
-    <input placeholder="Outras identificações (características, tatuagem, veículo)" maxlength="500" value="${e(p.outras_ident)}" oninput="INFORMES.setInd(${i},'outras_ident',this.value)" aria-label="Outras identificações do indivíduo ${i + 1}">
-    <button type="button" class="inf-x" title="Remover" onclick="INFORMES.delInd(${i})">${ic('x', 14)}</button></div>`).join('');
+  box.innerHTML = st.individuos.map((p, i) => `<div class="inf-ind-w" id="infIndW${i}">
+    <div class="inf-ind">
+      <input placeholder="Nome" maxlength="200" value="${e(p.nome)}" autocomplete="off" oninput="INFORMES.digInd(${i},'nome',this.value)" onkeydown="INFORMES.teclaInd(event)" onblur="INFORMES.fecharSug(150)" aria-label="Nome do indivíduo ${i + 1}" aria-autocomplete="list">
+      <input placeholder="Apelido" maxlength="120" value="${e(p.apelido)}" autocomplete="off" oninput="INFORMES.digInd(${i},'apelido',this.value)" onkeydown="INFORMES.teclaInd(event)" onblur="INFORMES.fecharSug(150)" aria-label="Apelido do indivíduo ${i + 1}" aria-autocomplete="list">
+      <input placeholder="Outras identificações (características, tatuagem, veículo)" maxlength="500" value="${e(p.outras_ident)}" oninput="INFORMES.setInd(${i},'outras_ident',this.value)" aria-label="Outras identificações do indivíduo ${i + 1}">
+      <button type="button" class="inf-x" title="Remover" aria-label="Remover indivíduo ${i + 1}" onclick="INFORMES.delInd(${i})">${ic('x', 14)}</button>
+    </div>
+    ${p.sicad_pessoa_id ? `<div class="inf-ind-vinc">${ic('usuarios', 13)}<span>Cadastrado no SICAD${p.sicad_info ? ' · ' + e(p.sicad_info) : ''}</span><button type="button" onclick="INFORMES.desvInd(${i})">Desvincular</button></div>` : ''}
+    <div class="inf-sug" id="infSug${i}" role="listbox" hidden></div>
+  </div>`).join('');
 }
 function addInd() {
   if (st.individuos.length >= MAX_INDIVIDUOS) return toast(`Máximo de ${MAX_INDIVIDUOS} indivíduos por informe.`, 'error');
-  st.individuos.push({ nome: '', apelido: '', outras_ident: '' }); renderInds();
-  const ins = document.querySelectorAll('#infInds .inf-ind:last-child input'); if (ins[0]) ins[0].focus();
+  st.individuos.push(indVazio()); renderInds();
+  const ins = document.querySelectorAll('#infInds .inf-ind-w:last-child input'); if (ins[0]) ins[0].focus();
 }
 function setInd(i, k, v) { if (st.individuos[i]) st.individuos[i][k] = v; }
-function delInd(i) { st.individuos.splice(i, 1); if (!st.individuos.length) st.individuos.push({ nome: '', apelido: '', outras_ident: '' }); renderInds(); }
+function delInd(i) { st.individuos.splice(i, 1); if (!st.individuos.length) st.individuos.push(indVazio()); renderInds(); }
+function desvInd(i) { const p = st.individuos[i]; if (!p) return; p.sicad_pessoa_id = null; p.sicad_info = ''; renderInds(); }
+
+function digInd(i, k, v) {
+  const p = st.individuos[i]; if (!p) return;
+  p[k] = v;
+  // mudou o nome de quem estava vinculado: solta o vínculo
+  if (p.sicad_pessoa_id) { p.sicad_pessoa_id = null; p.sicad_info = ''; const vc = document.querySelector(`#infIndW${i} .inf-ind-vinc`); if (vc) vc.remove(); }
+  clearTimeout(sug.timer);
+  const q = v.trim();
+  if (q.length < 2) return fecharSug();
+  sug.timer = setTimeout(() => buscarSug(i, k, q), 250);
+}
+async function buscarSug(i, k, q) {
+  const meu = ++sug.seq;
+  let itens = sug.cache.get(q.toLowerCase());
+  if (!itens) {
+    itens = [];
+    const t = q.replace(/[(),*%]/g, ' ').trim(); if (!t) return;
+    const n = encodeURIComponent(t);
+    const qs = `select=id,nome,apelido,bairro,quadra&or=(nome.ilike.*${n}*,apelido.ilike.*${n}*)&order=nome.asc&limit=8`;
+    try { itens = await sbFetch('GET', 'sicad_pessoas_lista', null, qs) || []; }
+    catch (_) { try { itens = await sbFetch('GET', 'sicad_pessoas', null, qs) || []; } catch (__) { itens = []; } }
+    sug.cache.set(q.toLowerCase(), itens);
+  }
+  if (meu !== sug.seq) return; // chegou resposta de uma busca antiga
+  sug.i = i; sug.campo = k; sug.itens = itens; sug.ativo = -1;
+  desenharSug();
+}
+function desenharSug() {
+  document.querySelectorAll('.inf-sug').forEach(el => { el.hidden = true; el.innerHTML = ''; });
+  const box = $('infSug' + sug.i); if (!box || !sug.itens.length) return;
+  box.innerHTML = '<div class="inf-sug-t">Já cadastrados no SICAD</div>' + sug.itens.map((p, j) => {
+    const det = [p.apelido && '"' + p.apelido + '"', p.quadra && 'Qd ' + p.quadra, p.bairro].filter(Boolean).map(e).join(' · ');
+    return `<button type="button" role="option" class="inf-sug-i${j === sug.ativo ? ' on' : ''}" onmousedown="event.preventDefault()" onclick="INFORMES.escolherSug(${j})">
+      <b>${e(p.nome || '(sem nome)')}</b>${det ? `<span>${det}</span>` : ''}</button>`;
+  }).join('') + '<div class="inf-sug-f">Não é nenhum destes? Continue digitando normalmente.</div>';
+  box.hidden = false;
+}
+function teclaInd(ev) {
+  if (ev.key === 'Escape') return fecharSug();
+  const box = $('infSug' + sug.i);
+  if (!box || box.hidden || !sug.itens.length) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); sug.ativo = (sug.ativo + 1) % sug.itens.length; desenharSug(); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); sug.ativo = (sug.ativo - 1 + sug.itens.length) % sug.itens.length; desenharSug(); }
+  else if (ev.key === 'Enter' && sug.ativo >= 0) { ev.preventDefault(); escolherSug(sug.ativo); }
+}
+function escolherSug(j) {
+  const s = sug.itens[j], p = st.individuos[sug.i]; if (!s || !p) return;
+  p.nome = s.nome || p.nome;
+  p.apelido = s.apelido || p.apelido;
+  p.sicad_pessoa_id = String(s.id);
+  p.sicad_info = [s.quadra && 'Qd ' + s.quadra, s.bairro].filter(Boolean).join(' · ');
+  const i = sug.i; fecharSug(); renderInds();
+  const ins = document.querySelectorAll(`#infIndW${i} input`); if (ins[2]) ins[2].focus();
+}
+function fecharSug(atraso) {
+  const f = () => { clearTimeout(sug.timer); sug.seq++; document.querySelectorAll('.inf-sug').forEach(el => { el.hidden = true; el.innerHTML = ''; }); sug.itens = []; sug.ativo = -1; };
+  if (atraso) setTimeout(f, atraso); else f();
+}
 
 // ── Mapa ────────────────────────────────────────────────────────────────
 function iniciarMapa() {
@@ -277,7 +373,7 @@ async function enviar() {
   if (descricao.length < 10) { toast('Descreva o informe com pelo menos 10 caracteres.', 'error'); $('infDesc') && $('infDesc').focus(); return; }
   const data = val('infData'), hora = val('infHora');
   if (data && data > hojeLocal()) return toast('A data do fato não pode estar no futuro.', 'error');
-  const individuos = st.individuos.map(p => ({ nome: (p.nome || '').trim(), apelido: (p.apelido || '').trim(), outras_ident: (p.outras_ident || '').trim() }))
+  const individuos = st.individuos.map(p => ({ nome: (p.nome || '').trim(), apelido: (p.apelido || '').trim(), outras_ident: (p.outras_ident || '').trim(), sicad_pessoa_id: p.sicad_pessoa_id || null }))
     .filter(p => p.nome || p.apelido || p.outras_ident);
   const payload = { descricao, fato_data: data || null, fato_hora: hora || null,
     endereco: val('infEnd'), quadra: val('infQd'), conjunto: val('infCj'), lote: val('infLt'), rua: val('infRua'), ponto_referencia: val('infRef'),
@@ -358,5 +454,5 @@ function abrir() {
   else setTimeout(() => st.mapa && st.mapa.invalidateSize(), 120);
 }
 
-window.INFORMES = { abrir, render, contar, addInd, setInd, delInd, gps, localizar, link, limparPonto, fotos, delFoto, enviar, copiar, novo, limpar, meus, _st: st, _temConteudo: temConteudo };
+window.INFORMES = { abrir, render, contar, addInd, setInd, delInd, desvInd, digInd, teclaInd, escolherSug, fecharSug, gps, localizar, link, limparPonto, fotos, delFoto, enviar, copiar, novo, limpar, meus, _st: st, _temConteudo: temConteudo };
 })();

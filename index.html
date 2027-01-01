@@ -157,6 +157,11 @@ html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var
 .tnav-btn.active{color:var(--brand-navy);border-bottom-color:var(--brand-navy);font-weight:600}
 .tnav-btn .ico{opacity:.7}
 .tnav-btn.active .ico{opacity:1}
+/* menu cabe inteiro na tela: compacta em vez de esconder itens */
+@media(max-width:1480px){.tnav-btn{padding:var(--sp-4) 12px;gap:6px}}
+@media(max-width:1260px){.tnav-btn{padding:var(--sp-4) 9px;font-size:13px}.top-nav{padding:0 var(--sp-2)}}
+@media(max-width:1220px){.tnav-btn>[data-icon],.tnav-btn>.ico,.tnav-btn>svg{display:none}.tnav-btn{padding:var(--sp-4) 10px}}
+@media(max-width:960px){.top-nav{flex-wrap:wrap;overflow-x:visible}.tnav-btn{padding:12px 10px}}
 
 /* ── CONTEÚDO PRINCIPAL ── */
 .content{flex:1;padding:var(--sp-5) var(--sp-4);max-width:1100px;margin:0 auto;width:100%;padding-bottom:90px}
@@ -2227,7 +2232,7 @@ body.no-didatico .field-hint{display:none}
         <select id="uRole" onchange="atualizarDicaPerfil()">
           <optgroup label="Perfis operacionais">
             <option value="gtop">GTOP — acesso total (cadastra, edita, consulta)</option>
-            <option value="rp">RP — consulta e cadastra pessoas (Consultar, Cadastrar, Mapa, Capãozinho 3, Face, Foragidos)</option>
+            <option value="rp">RP — consulta, cadastra e edita pessoas (Consultar, Cadastrar, Mapa, Capãozinho 3, Face, Foragidos)</option>
           </optgroup>
           <optgroup label="Administração">
             <option value="inteligencia">Inteligência — tudo, menos excluir membros</option>
@@ -3337,7 +3342,7 @@ function abrirInformes(){
   const root = document.getElementById('infRoot');
   if (root) root.innerHTML = '<div style="padding:40px;text-align:center;color:var(--neutral-500)">Carregando formulário de informe...</div>';
   if (!_infCarregando) _infCarregando = new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = 'informes.js?v=20261230a';
+    const s = document.createElement('script'); s.src = 'informes.js?v=20270101a';
     s.onload = ok; s.onerror = () => { _infCarregando = null; falha(new Error('Falha ao carregar o formulário. Verifique a internet.')); };
     document.head.appendChild(s);
   });
@@ -3606,7 +3611,6 @@ async function _hashSenha(txt){
 
 async function savePerson(){
   if(!podeCadastrarPessoa()){ toast('Seu perfil é somente consulta.','error'); return; }
-  if(editMode && editId && !podeCadastrarSICAD()){ toast('Seu perfil cadastra, mas não edita cadastros existentes.','error'); return; }
   const nome=document.getElementById('fNome').value.trim();
   if(!nome){toast('Nome completo é obrigatório.','error');return;}
   const btn=document.getElementById('saveBtn');btn.disabled=true;btn.innerHTML='<span class="ld"></span> Salvando...';
@@ -3991,7 +3995,7 @@ async function viewPerson(id){
       const legendaHtml = legenda ? `<div style="font-size:9.5px;color:var(--text-mid);margin-top:2px;line-height:1.25">${esc(legenda.substring(0,40))}${legenda.length>40?'…':''}</div>` : '';
       return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><img class="d-photo" src="${t.img}" onclick="lbOpen('${t.img}')" loading="lazy">${legendaHtml}${tagsHtml}</div>`;
     }).join('')}</div></div>`:'';
-    const canEdit=!isRP(); // RP é somente consulta
+    const canEdit=true; // RP também edita cadastros (migration v25); excluir segue restrito
     const canDelete=podeExcluirSICAD();
     document.getElementById('personBody').innerHTML=`
       <div class="d-hero">${av}
@@ -4037,7 +4041,6 @@ async function viewPerson(id){
 }
 function closePersonModal(){document.getElementById('personModal').classList.remove('open');if(!editMode)editId=null;}
 async function editPerson(){
-  if(isRP()){ toast('Seu perfil é somente consulta.','error'); return; }
   const idSalvo=editId; // salva ANTES de fechar o modal
   const p=allP.find(x=>x.id===idSalvo)||await DB.getPerson(idSalvo);if(!p)return;
   if(p._leve){ showOv('CARREGANDO...'); try{ await hidratarPessoas([p]); }catch(e){ hideOv(); toast('Falha ao carregar o cadastro completo: '+e.message,'error'); return; } hideOv(); }
