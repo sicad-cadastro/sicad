@@ -1213,13 +1213,13 @@ body.no-didatico .field-hint{display:none}
     <button class="tnav-btn active" onclick="go('dashboard')" data-p="dashboard"><span data-icon="dashboard"></span>Dashboard</button>
     <button class="tnav-btn" onclick="if(editMode){if(!confirm('Sair do modo edição?')){return;}cadClear();}go('cadastrar')" data-p="cadastrar"><span data-icon="cadastrar"></span>Cadastrar</button>
     <button class="tnav-btn" onclick="go('consultar')" data-p="consultar"><span data-icon="consultar"></span>Consultar</button>
+    <button class="tnav-btn" onclick="go('informes')" data-p="informes"><span data-icon="enviar"></span>Informes</button>
     <button class="tnav-btn" onclick="go('capaozinho3')" data-p="capaozinho3"><span data-icon="chacara"></span>Capãozinho 3</button>
     <button class="tnav-btn" onclick="go('foragidos')" data-p="foragidos"><span data-icon="foragidos"></span>Foragidos</button>
     <button class="tnav-btn" onclick="go('mapa')" data-p="mapa"><span data-icon="mapa"></span>Mapa</button>
     <button class="tnav-btn" onclick="go('face')" data-p="face"><span data-icon="face"></span>Face</button>
     <button class="tnav-btn" onclick="go('tatuagens')" data-p="tatuagens"><span data-icon="tatuagens"></span>Tatuagens</button>
     <button class="tnav-btn" onclick="go('pesquisa')" data-p="pesquisa"><span data-icon="pesquisa"></span>Pesquisa</button>
-    <button class="tnav-btn" onclick="go('informes')" data-p="informes"><span data-icon="enviar"></span>Informes</button>
     <button class="tnav-btn" onclick="go('inteligencia')" data-p="inteligencia"><span data-icon="shield"></span>Inteligência</button>
     <button class="tnav-btn" onclick="go('usuarios')" data-p="usuarios" id="tnUsuarios"><span data-icon="usuarios"></span>Usuários</button>
   </div>
@@ -2499,7 +2499,7 @@ function abrirMenuMais(){
   sheet.id = 'menuMaisSheet';
   sheet.className = 'more-sheet-backdrop';
   sheet.onclick = (e)=>{ if(e.target===sheet) sheet.remove(); };
-  const itensMais = [['capaozinho3','chacara','Capãozinho 3'],['foragidos','foragidos','Foragidos'],['face','face','Face'],['tatuagens','tatuagens','Tatuagens'],['pesquisa','pesquisa','Pesquisa'],['informes','enviar','Informes'],['inteligencia','shield','Inteligência'],['usuarios','usuarios','Usuários']]
+  const itensMais = [['informes','enviar','Informes'],['capaozinho3','chacara','Capãozinho 3'],['foragidos','foragidos','Foragidos'],['face','face','Face'],['tatuagens','tatuagens','Tatuagens'],['pesquisa','pesquisa','Pesquisa'],['inteligencia','shield','Inteligência'],['usuarios','usuarios','Usuários']]
     .filter(([r]) => rotaPermitida(r))
     .map(([r,ic,l]) => `<button class="more-btn" onclick="abrirMenuMais();go('${r}')"><span data-icon="${ic}" data-size="22"></span><span>${l}</span></button>`).join('');
   sheet.innerHTML = `
